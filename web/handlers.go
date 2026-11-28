@@ -120,7 +120,7 @@ func init() {
 	mux.HandleFunc("GET /day/{dayStamp}", getDay)
 	mux.HandleFunc("GET /search", getSearch)
 	mux.HandleFunc("GET /static/style.css", getStyle)
-	mux.HandleFunc("GET /static/private.js", getPrivateCustomJS)
+	mux.HandleFunc("GET /static/private.js", adminOnly(getPrivateCustomJS))
 	mux.HandleFunc("GET /static/public.js", getPublicCustomJS)
 
 	mux.HandleFunc("POST /register", postRegister)
