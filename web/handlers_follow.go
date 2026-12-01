@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2025 Timur Ismagilov <https://bouncepaw.com>
+// SPDX-FileCopyrightText: 2026 Danila Gorelko
 // SPDX-FileCopyrightText: 2026 Iaroslav Angliuster <https://mysh.dev>
 // SPDX-FileCopyrightText: 2026 Timur Ismagilov <https://bouncepaw.com>
 //
@@ -25,7 +26,7 @@ func followNotifications(rq *http.Request) []SystemNotification {
 	if followErr := rq.FormValue("follow-err"); followErr != "" {
 		notifs = append(notifs, SystemNotification{
 			Category: NotificationFailure,
-			Body:     template.HTML(fmt.Sprintf(`Failed to follow: %s.`, followErr)),
+			Body:     template.HTML(fmt.Sprintf(`Failed to follow: %s.`, template.HTMLEscapeString(followErr))),
 		})
 	}
 	if rq.FormValue("follow-ok") == "true" {
@@ -37,7 +38,7 @@ func followNotifications(rq *http.Request) []SystemNotification {
 	if unfollowErr := rq.FormValue("unfollow-err"); unfollowErr != "" {
 		notifs = append(notifs, SystemNotification{
 			Category: NotificationFailure,
-			Body:     template.HTML(fmt.Sprintf(`Failed to unfollow: %s.`, unfollowErr)),
+			Body:     template.HTML(fmt.Sprintf(`Failed to unfollow: %s.`, template.HTMLEscapeString(unfollowErr))),
 		})
 	}
 	if rq.FormValue("unfollow-ok") == "true" {

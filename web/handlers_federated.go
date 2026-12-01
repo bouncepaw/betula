@@ -4,6 +4,7 @@
 // SPDX-FileCopyrightText: 2024 Timur Ismagilov <https://bouncepaw.com>
 // SPDX-FileCopyrightText: 2025 Danila Gorelko
 // SPDX-FileCopyrightText: 2025 Timur Ismagilov <https://bouncepaw.com>
+// SPDX-FileCopyrightText: 2026 Danila Gorelko
 // SPDX-FileCopyrightText: 2026 Timur Ismagilov <https://bouncepaw.com>
 //
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -287,7 +288,7 @@ func getWellKnownNodeInfo(w http.ResponseWriter, rq *http.Request) {
 		]
 	}`
 	w.Header().Set("Content-Type", "application/json")
-	if _, err := fmt.Fprint(w, fmt.Sprintf(doc, settings.SiteURL())); err != nil {
+	if _, err := fmt.Fprintf(w, doc, settings.SiteURL()); err != nil {
 		slog.Error("Error when serving /.well-known/nodeinfo", "err", err)
 	}
 }

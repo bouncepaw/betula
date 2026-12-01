@@ -183,3 +183,10 @@ func fediverseWebFork(
 		}
 	}
 }
+
+func noStore(next func(http.ResponseWriter, *http.Request)) func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, rq *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next(w, rq)
+	}
+}

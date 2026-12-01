@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2023 Timur Ismagilov <https://bouncepaw.com>
 // SPDX-FileCopyrightText: 2024 Danila Gorelko
+// SPDX-FileCopyrightText: 2026 Danila Gorelko
 // SPDX-FileCopyrightText: 2026 Timur Ismagilov <https://bouncepaw.com>
 //
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -110,6 +111,7 @@ func newCookie(val string, t time.Time) *http.Cookie {
 		Value:    val,
 		Expires:  t,
 		Path:     "/",
+		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	}
 }

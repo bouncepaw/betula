@@ -131,12 +131,12 @@ func init() {
 	mux.HandleFunc("GET /logout", getLogout)
 	mux.HandleFunc("POST /logout", postLogout)
 
-	mux.HandleFunc("GET /settings", adminOnly(getSettings))
+	mux.HandleFunc("GET /settings", noStore(adminOnly(getSettings)))
 	mux.HandleFunc("POST /settings", adminOnly(postSettings))
-	mux.HandleFunc("GET /settings/logging", adminOnly(getLoggingSettings))
+	mux.HandleFunc("GET /settings/logging", noStore(adminOnly(getLoggingSettings)))
 	mux.HandleFunc("POST /settings/logging", adminOnly(postLoggingSettings))
 
-	mux.HandleFunc("GET /sessions", adminOnly(getSessions))
+	mux.HandleFunc("GET /sessions", noStore(adminOnly(getSessions)))
 	mux.HandleFunc("POST /delete-session/{token}", adminOnly(deleteSession))
 	mux.HandleFunc("POST /delete-sessions/", adminOnly(deleteSessions))
 
@@ -166,7 +166,7 @@ func init() {
 	mux.HandleFunc("POST /export", adminOnly(postExport))
 
 	// Notifications
-	mux.HandleFunc("GET /notifications", adminOnly(federatedOnly(getNotifications)))
+	mux.HandleFunc("GET /notifications", noStore(adminOnly(federatedOnly(getNotifications))))
 	mux.HandleFunc("POST /notifications/read", adminOnly(federatedOnly(postAllNotificationsRead)))
 
 	// Archives
@@ -177,14 +177,14 @@ func init() {
 	// Federation interface
 	mux.HandleFunc("POST /follow", adminOnly(federatedOnly(postFollow)))
 	mux.HandleFunc("POST /unfollow", adminOnly(federatedOnly(postUnfollow)))
-	mux.HandleFunc("GET /following", fediverseWebFork(getFollowingFedi, adminOnly(getFollowingWeb)))
-	mux.HandleFunc("GET /followers", fediverseWebFork(getFollowersFedi, adminOnly(getFollowersWeb)))
-	mux.HandleFunc("GET /timeline", adminOnly(federatedOnly(getTimeline)))
+	mux.HandleFunc("GET /following", fediverseWebFork(getFollowingFedi, noStore(adminOnly(getFollowingWeb))))
+	mux.HandleFunc("GET /followers", fediverseWebFork(getFollowersFedi, noStore(adminOnly(getFollowersWeb))))
+	mux.HandleFunc("GET /timeline", noStore(adminOnly(federatedOnly(getTimeline))))
 	mux.HandleFunc("POST /like", adminOnly(federatedOnly(postLike)))
 	mux.HandleFunc("POST /unlike", adminOnly(federatedOnly(postUnlike)))
 
 	// Federated search
-	mux.HandleFunc("GET /fedisearch", adminOnly(federatedOnly(handlerFediSearch)))
+	mux.HandleFunc("GET /fedisearch", noStore(adminOnly(federatedOnly(handlerFediSearch))))
 	mux.HandleFunc("POST /fedisearch", adminOnly(federatedOnly(handlerFediSearch)))
 	mux.HandleFunc("POST /.well-known/betula-federated-search", federatedOnly(postFediSearchAPI))
 
@@ -288,7 +288,7 @@ func postDeleteArchive(w http.ResponseWriter, rq *http.Request) {
 				Category: NotificationFailure,
 				Body: template.HTML(fmt.Sprintf(
 					"Failed to parse archive id. ID = %s, err = %s",
-					archiveIDParameter, err)),
+					archiveIDParameter, template.HTMLEscapeString(err.Error()))),
 			})
 		slog.Warn("Failed to parse archive id for deletion", "id", archiveID, "err", err)
 	} else if err = db.NewArchivesRepo().DeleteArchive(archiveID); err != nil {
@@ -791,7 +791,6 @@ func getSettings(w http.ResponseWriter, rq *http.Request) {
 		FirstRun:    isFirstRun,
 		RequestHost: rq.Host,
 	})
-	return
 }
 
 func postSettings(w http.ResponseWriter, rq *http.Request) {
@@ -890,7 +889,6 @@ func getSessions(w http.ResponseWriter, rq *http.Request) {
 		Sessions:   sessions,
 		dataCommon: emptyCommon(),
 	})
-	return
 }
 
 func deleteSession(w http.ResponseWriter, rq *http.Request) {
@@ -950,7 +948,6 @@ func getLogout(w http.ResponseWriter, rq *http.Request) {
 	templateExec(w, rq, templateLogoutForm, dataAuthorized{
 		dataCommon: emptyCommon(),
 	})
-	return
 }
 
 func postLogout(w http.ResponseWriter, rq *http.Request) {
@@ -970,7 +967,6 @@ func getLogin(w http.ResponseWriter, rq *http.Request) {
 	templateExec(w, rq, templateLoginForm, dataLogin{
 		dataCommon: emptyCommon(),
 	})
-	return
 }
 
 func postLogin(w http.ResponseWriter, rq *http.Request) {
@@ -1173,7 +1169,6 @@ func getEditBookmark(w http.ResponseWriter, rq *http.Request) {
 		Bookmark:   *bookmark,
 		dataCommon: commonWithAutoCompletion(),
 	})
-	return
 }
 
 func postEditBookmark(w http.ResponseWriter, rq *http.Request) {
@@ -1485,7 +1480,6 @@ func getSaveBookmark(w http.ResponseWriter, rq *http.Request) {
 		Bookmark:   bookmark,
 		dataCommon: commonWithAutoCompletion(),
 	})
-	return
 }
 
 func postSaveBookmark(w http.ResponseWriter, rq *http.Request) {

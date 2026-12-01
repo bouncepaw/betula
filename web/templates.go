@@ -72,7 +72,7 @@ func templateExec(w http.ResponseWriter, rq *http.Request, temp *template.Templa
 				Category: NotificationHostMismatch,
 				Body: template.HTML(fmt.Sprintf(
 					`<b>[BET-113]</b> Configured to use the domain “%s”, but this request has Host header “%s”. Federation might not work. Is your reverse proxy misconfigured? Check <a href="/settings">Settings</a>. See <a href="/help/en/errors#BET_113">Help</a>.`,
-					expectedHost, givenHost,
+					template.HTMLEscapeString(expectedHost), template.HTMLEscapeString(givenHost),
 				)),
 			}
 			common.SystemNotifications = append(common.SystemNotifications, notif)
