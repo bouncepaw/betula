@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2026 Danila Gorelko
 // SPDX-FileCopyrightText: 2026 Timur Ismagilov <https://bouncepaw.com>
 //
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -156,27 +157,31 @@ func (ap *ActivityPub) RefetchAllActors(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-
 	ap.logger.Info("Refetching all actors...", "count", len(actorIDs))
-
+	errCh := make(chan error, len(actorIDs))
+	wg := sync.WaitGroup{}
 	for _, actorID := range actorIDs {
-		actorDTO, derefErr := ap.dereferenceActorID(actorID)
-		if derefErr != nil {
-			ap.logger.Warn("Failed to dereference actor", "id", actorID, "err", derefErr)
-			err = errors.Join(err, derefErr)
-			continue
-		}
-
-		repoErr := ap.actorRepo.StoreActor(ctx, actorDTO)
-		if repoErr != nil {
-			ap.logger.Warn("Failed to store actor after dereferencing", "id", actorID, "err", repoErr)
-			err = errors.Join(err, repoErr)
-			continue
-		}
-
-		ap.logger.Info("Refetched actor", "actor", actorDTO)
+		wg.Go(func() {
+			actorDTO, derefErr := ap.dereferenceActorID(actorID)
+			if derefErr != nil {
+				ap.logger.Warn("Failed to dereference actor", "id", actorID, "err", derefErr)
+				errCh <- derefErr
+				return
+			}
+			repoErr := ap.actorRepo.StoreActor(ctx, actorDTO)
+			if repoErr != nil {
+				ap.logger.Warn("Failed to store actor after dereferencing", "id", actorID, "err", repoErr)
+				errCh <- repoErr
+				return
+			}
+			ap.logger.Info("Refetched actor", "actor", actorDTO)
+		})
 	}
-
+	wg.Wait()
+	close(errCh)
+	for e := range errCh {
+		err = errors.Join(err, e)
+	}
 	ap.logger.Info("Done refetching", "count", len(actorIDs), "err", err)
 	return err
 }
