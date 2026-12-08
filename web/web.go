@@ -23,7 +23,6 @@ import (
 
 	"git.sr.ht/~bouncepaw/betula/types"
 
-	"git.sr.ht/~bouncepaw/betula/auth"
 	"git.sr.ht/~bouncepaw/betula/settings"
 )
 
@@ -71,7 +70,13 @@ type dataAuthorized struct {
 
 func (a *auther) ServeHTTP(w http.ResponseWriter, rq *http.Request) {
 	// Auth is OK if it is set up or the user wants to set it up or they request static data.
-	authOK := auth.Ready() ||
+	ready, err := ctrl.SvcAuth.Ready(rq.Context())
+	if err != nil {
+		slog.Error("Failed to check whether the admin account is set up", "err", err)
+		http.Error(w, "Failed to check the admin account", http.StatusInternalServerError)
+		return
+	}
+	authOK := ready ||
 		strings.HasPrefix(rq.URL.Path, "/static/") ||
 		strings.HasPrefix(rq.URL.Path, "/register")
 
@@ -118,7 +123,7 @@ func extractBookmark(w http.ResponseWriter, rq *http.Request) (*types.Bookmark, 
 		return nil, false
 	}
 
-	authed := auth.AuthorizedFromRequest(rq)
+	authed := request{rq}.Authorized()
 	if bookmark.Visibility == types.Private && !authed {
 		slog.Info("Unauthorized attempt to access", "path", rq.URL.Path, "status", http.StatusUnauthorized)
 		handlerUnauthorized(w, rq)
@@ -142,7 +147,7 @@ func extractBookmarkID(w http.ResponseWriter, rq *http.Request) (int, bool) {
 // Wrap handlers that only make sense for the admin with this thingy in init().
 func adminOnly(next func(http.ResponseWriter, *http.Request)) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, rq *http.Request) {
-		authed := auth.AuthorizedFromRequest(rq)
+		authed := request{rq}.Authorized()
 		if !authed {
 			slog.Info("Unauthorized attempt to access", "path", rq.URL.Path, "status", http.StatusUnauthorized)
 			handlerUnauthorized(w, rq)

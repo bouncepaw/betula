@@ -37,6 +37,7 @@ import (
 	"git.sr.ht/~bouncepaw/betula/pkg/rss"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	archivingports "git.sr.ht/~bouncepaw/betula/ports/archiving"
+	authports "git.sr.ht/~bouncepaw/betula/ports/auth"
 	feedsports "git.sr.ht/~bouncepaw/betula/ports/feeds"
 	helpingports "git.sr.ht/~bouncepaw/betula/ports/helping"
 	imexports "git.sr.ht/~bouncepaw/betula/ports/imex"
@@ -50,7 +51,6 @@ import (
 	wwwports "git.sr.ht/~bouncepaw/betula/ports/www"
 	notiftypes "git.sr.ht/~bouncepaw/betula/types/notif"
 
-	"git.sr.ht/~bouncepaw/betula/auth"
 	"git.sr.ht/~bouncepaw/betula/db"
 	"git.sr.ht/~bouncepaw/betula/fediverse"
 	"git.sr.ht/~bouncepaw/betula/jobs"
@@ -69,6 +69,7 @@ var (
 )
 
 type Controller struct {
+	SvcAuth      authports.Service
 	SvcNotif     notifports.Service
 	SvcArchiving archivingports.Service
 	SvcLiking    likingports.Service
@@ -366,7 +367,7 @@ func postMakeNewArchive(w http.ResponseWriter, rq *http.Request) {
 }
 
 func getRandom(w http.ResponseWriter, rq *http.Request) {
-	authed := auth.AuthorizedFromRequest(rq)
+	authed := request{rq}.Authorized()
 	common := emptyCommon()
 
 	bookmarks, totalBookmarks, err := ctrl.RepoLocalBookmarks.RandomBookmarks(rq.Context(), authed, 20)
@@ -412,7 +413,7 @@ func handlerAt(w http.ResponseWriter, rq *http.Request) {
 		wantsActivity        = types.ContainsActivityType(rq.Header.Get("Accept"))
 		userAtHost           = strings.TrimPrefix(rq.URL.Path, "/@")
 		user, host, isRemote = strings.Cut(userAtHost, "@")
-		authed               = auth.AuthorizedFromRequest(rq)
+		authed               = request{rq}.Authorized()
 		ourUsername          = settings.AdminUsername()
 		ourDomain            = settings.SiteDomain()
 	)
@@ -496,7 +497,7 @@ type dataMyProfile struct {
 }
 
 func getMyProfile(w http.ResponseWriter, rq *http.Request) {
-	authed := auth.AuthorizedFromRequest(rq)
+	authed := request{rq}.Authorized()
 	bookmarkCount, err := ctrl.RepoLocalBookmarks.BookmarkCount(rq.Context(), authed)
 	if err != nil {
 		slog.Error("Failed to count bookmarks", "err", err)
@@ -664,7 +665,7 @@ func getSearch(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	authed := auth.AuthorizedFromRequest(rq)
+	authed := request{rq}.Authorized()
 	currentPage := extractPage(rq)
 	bookmarks, totalBookmarks := ctrl.SvcSearching.For(query, authed, currentPage)
 
@@ -730,7 +731,7 @@ type dataDay struct {
 }
 
 func getDay(w http.ResponseWriter, rq *http.Request) {
-	authed := auth.AuthorizedFromRequest(rq)
+	authed := request{rq}.Authorized()
 	currentPage := extractPage(rq)
 	dayStamp := rq.PathValue("dayStamp")
 	// If no day given, default to today.
@@ -879,12 +880,17 @@ type dataSessions struct {
 }
 
 func getSessions(w http.ResponseWriter, rq *http.Request) {
-	currentToken, err := auth.Token(rq)
+	token, err := request{rq}.SessionToken()
 	if err != nil {
 		handlerUnauthorized(w, rq)
 		return
 	}
-	sessions := auth.MarkCurrentSession(currentToken, auth.Sessions())
+	sessions, err := ctrl.SvcAuth.Sessions(rq.Context(), token)
+	if err != nil {
+		slog.Error("Failed to list sessions", "err", err)
+		http.Error(w, "Failed to load sessions", http.StatusInternalServerError)
+		return
+	}
 	templateExec(w, rq, templateSessions, dataSessions{
 		Sessions:   sessions,
 		dataCommon: emptyCommon(),
@@ -893,17 +899,25 @@ func getSessions(w http.ResponseWriter, rq *http.Request) {
 
 func deleteSession(w http.ResponseWriter, rq *http.Request) {
 	token := rq.PathValue("token")
-	auth.StopSession(token)
+	if err := ctrl.SvcAuth.StopSession(rq.Context(), token); err != nil {
+		slog.Error("Failed to stop session", "err", err)
+		http.Error(w, "Failed to stop session", http.StatusInternalServerError)
+		return
+	}
 	http.Redirect(w, rq, "/sessions", http.StatusSeeOther)
 }
 
 func deleteSessions(w http.ResponseWriter, rq *http.Request) {
-	token, err := auth.Token(rq)
+	token, err := request{rq}.SessionToken()
 	if err != nil {
 		handlerUnauthorized(w, rq)
 		return
 	}
-	auth.StopAllSessions(token)
+	if err := ctrl.SvcAuth.StopAllSessions(rq.Context(), token); err != nil {
+		slog.Error("Failed to stop sessions", "err", err)
+		http.Error(w, "Failed to stop sessions", http.StatusInternalServerError)
+		return
+	}
 	http.Redirect(w, rq, "/sessions", http.StatusSeeOther)
 }
 
@@ -951,7 +965,12 @@ func getLogout(w http.ResponseWriter, rq *http.Request) {
 }
 
 func postLogout(w http.ResponseWriter, rq *http.Request) {
-	auth.LogoutFromRequest(w, rq)
+	err := request{rq}.LogOut(w)
+	if err != nil {
+		slog.Error("Failed to log out", "err", err)
+		http.Error(w, "Failed to log out", http.StatusInternalServerError)
+		return
+	}
 	// TODO: Redirect to the previous (?) location, whatever it is
 	http.Redirect(w, rq, "/", http.StatusSeeOther)
 }
@@ -973,10 +992,17 @@ func postLogin(w http.ResponseWriter, rq *http.Request) {
 	var (
 		name      = rq.FormValue("name")
 		pass      = rq.FormValue("pass")
-		userAgent = rq.Header.Get("User-Agent")
+		userAgent = rq.UserAgent()
 	)
 
-	if !auth.CredentialsMatch(name, pass) {
+	match, err := ctrl.SvcAuth.CredentialsMatch(rq.Context(), name, pass)
+	if err != nil {
+		slog.Error("Failed to match credentials", "userAgent", userAgent, "err", err)
+		http.Error(w, "Failed to log in", http.StatusInternalServerError)
+		return
+	}
+	if !match {
+		slog.Info("Failed login attempt", "userAgent", userAgent)
 		// If incorrect password, ask the client to try again.
 		w.WriteHeader(http.StatusBadRequest)
 		templateExec(w, rq, templateLoginForm, dataLogin{
@@ -988,25 +1014,39 @@ func postLogin(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	auth.LogInResponse(userAgent, w)
+	err = request{rq}.LogIn(w)
+	if err != nil {
+		slog.Error("Failed to log in", "userAgent", userAgent, "err", err)
+		http.Error(w, "Failed to log in", http.StatusInternalServerError)
+		return
+	}
 	// TODO: Redirect to the previous (?) location, whatever it is
 	http.Redirect(w, rq, "/", http.StatusSeeOther)
 }
 
 func postRegister(w http.ResponseWriter, rq *http.Request) {
 	slog.Info("/register")
-	if auth.Ready() {
+	var (
+		name = rq.FormValue("name")
+		pass = rq.FormValue("pass")
+	)
+	err := ctrl.SvcAuth.Register(rq.Context(), name, pass)
+	switch {
+	case errors.Is(err, authports.ErrAlreadyRegistered):
 		// TODO: Let admin change credentials.
 		slog.Info("Cannot reregister")
 		return
+	case err != nil:
+		slog.Error("Failed to register", "err", err)
+		http.Error(w, "Failed to register", http.StatusInternalServerError)
+		return
 	}
-	var (
-		name      = rq.FormValue("name")
-		pass      = rq.FormValue("pass")
-		userAgent = rq.Header.Get("User-Agent")
-	)
-	auth.SetCredentials(name, pass)
-	auth.LogInResponse(userAgent, w)
+	err = request{rq}.LogIn(w)
+	if err != nil {
+		slog.Error("Failed to log in", "err", err)
+		http.Error(w, "Failed to log in", http.StatusInternalServerError)
+		return
+	}
 	http.Redirect(w, rq, "/settings?first-run=true", http.StatusSeeOther)
 }
 
@@ -1016,7 +1056,7 @@ type dataTags struct {
 }
 
 func handlerTags(w http.ResponseWriter, rq *http.Request) {
-	authed := auth.AuthorizedFromRequest(rq)
+	authed := request{rq}.Authorized()
 	tags, err := ctrl.RepoTags.Tags(rq.Context(), authed)
 	if err != nil {
 		slog.Error("Failed to load tags", "err", err)
@@ -1039,7 +1079,7 @@ type dataTag struct {
 func getTag(w http.ResponseWriter, rq *http.Request) {
 	tagName := rq.PathValue("name")
 	currentPage := extractPage(rq)
-	authed := auth.AuthorizedFromRequest(rq)
+	authed := request{rq}.Authorized()
 
 	bookmarks, totalBookmarks, err := ctrl.RepoLocalBookmarks.BookmarksWithTag(rq.Context(), authed, tagName, currentPage)
 	if err != nil {
@@ -1720,7 +1760,7 @@ type dataFeed struct {
 }
 
 func getIndex(w http.ResponseWriter, rq *http.Request) {
-	authed := auth.AuthorizedFromRequest(rq)
+	authed := request{rq}.Authorized()
 	common := emptyCommon()
 	common.head = template.HTML(fmt.Sprintf(`
 	<link rel="alternate" type="application/rss+xml" title="Daily digest feed (recommended)" href="/digest-rss">

@@ -58,27 +58,6 @@ func betulaMetaWriteOrDelete[Str ~string, T *Str](
 	return err
 }
 
-func (repo *SettingsRepo) SetCredentials(ctx context.Context, name, hash string) error {
-	_, err := db.ExecContext(ctx, `
-insert or replace into BetulaMeta (Key, Value) values
-	(?, ?),
-	(?, ?);
-`,
-		settingsports.BetulaMetaAdminUsername, name,
-		settingsports.BetulaMetaAdminPasswordHash, hash,
-	)
-	return err
-}
-
-func (repo *SettingsRepo) ResetPassword(ctx context.Context) error {
-	_, err := db.ExecContext(ctx, `
-delete from BetulaMeta where Key = ?;
-`,
-		settingsports.BetulaMetaAdminPasswordHash,
-	)
-	return err
-}
-
 // metaEntry reads a single BetulaMeta value into a T. A missing key yields the
 // zero value and a nil error, matching the behaviour the typed reader methods
 // expose through the repository interface.

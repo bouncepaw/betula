@@ -14,14 +14,14 @@ import (
 	ua "github.com/mileusna/useragent"
 
 	"git.sr.ht/~bouncepaw/betula/pkg/bxtime"
-	sessionsports "git.sr.ht/~bouncepaw/betula/ports/sessions"
+	authports "git.sr.ht/~bouncepaw/betula/ports/auth"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
 type SessionsRepo struct {
 }
 
-var _ sessionsports.Repository = (*SessionsRepo)(nil)
+var _ authports.SessionsRepository = (*SessionsRepo)(nil)
 
 func NewSessionsRepo() *SessionsRepo {
 	return &SessionsRepo{}

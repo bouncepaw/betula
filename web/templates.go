@@ -24,7 +24,6 @@ import (
 	"strings"
 	"time"
 
-	"git.sr.ht/~bouncepaw/betula/auth"
 	"git.sr.ht/~bouncepaw/betula/pkg/myco"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	"git.sr.ht/~bouncepaw/betula/settings"
@@ -57,7 +56,7 @@ func templateFrom(funcMap template.FuncMap, filenames ...string) *template.Templ
 
 func templateExec(w http.ResponseWriter, rq *http.Request, temp *template.Template, data viewData) {
 	common := dataCommon{
-		authorized: auth.AuthorizedFromRequest(rq),
+		authorized: request{rq}.Authorized(),
 		siteTitle:  settings.SiteTitle(),
 		siteName:   settings.SiteName(),
 		endpoint:   rq.URL.Path,

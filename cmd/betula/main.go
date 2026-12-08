@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"git.sr.ht/~bouncepaw/betula/auth"
 	"git.sr.ht/~bouncepaw/betula/db"
 	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	apgw "git.sr.ht/~bouncepaw/betula/gateways/activitypub"
@@ -25,6 +24,7 @@ import (
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/assembly"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
 	archivingsvc "git.sr.ht/~bouncepaw/betula/svc/archiving"
+	authsvc "git.sr.ht/~bouncepaw/betula/svc/auth"
 	feedssvc "git.sr.ht/~bouncepaw/betula/svc/feeds"
 	helpingsvc "git.sr.ht/~bouncepaw/betula/svc/helping"
 	imexsvc "git.sr.ht/~bouncepaw/betula/svc/imex"
@@ -79,8 +79,10 @@ func main() {
 	db.Initialize(filename)
 	defer db.Finalize()
 
+	svcAuth := authsvc.New(db.NewCredentialsRepo(), db.NewSessionsRepo(), settings.Index)
+
 	if resetPassword {
-		if err := auth.ResetPassword(); err != nil {
+		if err := svcAuth.ResetPassword(context.Background()); err != nil {
 			slog.Error("Failed to reset password", "err", err)
 			os.Exit(1)
 		}
@@ -90,17 +92,16 @@ func main() {
 	fmt.Println("Hello Betula!")
 
 	settings.Index()
-	auth.Initialize()
 	// If the user provided a non-zero port, use it. Write it to the DB. It will be picked up later by settings.Index(). If they did not provide such a port, whatever, settings.Index() will figure something out 🙏
 	if port > 0 {
 		settings.WritePort(port)
 	}
 	signing.EnsureKeysFromDatabase()
 	go jobs.ListenAndWhisper()
-	web.StartServer(newController())
+	web.StartServer(newController(svcAuth))
 }
 
-func newController() web.Controller {
+func newController(svcAuth *authsvc.Service) web.Controller {
 	var (
 		repoLike           = db.NewLikeRepo()
 		repoLikeCollection = db.NewLikeCollectionRepo()
@@ -163,6 +164,7 @@ func newController() web.Controller {
 	}
 
 	return web.Controller{
+		SvcAuth:      svcAuth,
 		SvcNotif:     svcNotif,
 		SvcArchiving: svcArchiving,
 		SvcLiking:    svcLiking,
