@@ -4,7 +4,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-package fedisearch
+package fedisearchsvc
 
 import (
 	"math/rand"
@@ -12,10 +12,12 @@ import (
 	"strings"
 	"testing"
 
+	fedisearchports "git.sr.ht/~bouncepaw/betula/ports/fedisearch"
+
 	"github.com/nalgeon/be"
 )
 
-func TestState_RequestsToMake(t *testing.T) {
+func TestRequestsToMake(t *testing.T) {
 	type fields struct {
 		query    string
 		seen     map[string]int
@@ -26,7 +28,7 @@ func TestState_RequestsToMake(t *testing.T) {
 	tests := []struct {
 		name   string
 		fields fields
-		want   []Request
+		want   []fedisearchports.Request
 	}{
 		{
 			"A/First page",
@@ -37,11 +39,11 @@ func TestState_RequestsToMake(t *testing.T) {
 				unseen:   []string{"Alice", "Bob", "Charlie", "David"},
 				ourID:    "Betulizer",
 			},
-			[]Request{
-				{"v1", "A", 15, 0, "Betulizer", "Alice"},
-				{"v1", "A", 15, 0, "Betulizer", "Bob"},
-				{"v1", "A", 15, 0, "Betulizer", "Charlie"},
-				{"v1", "A", 20, 0, "Betulizer", "David"},
+			[]fedisearchports.Request{
+				{Version: "v1", Query: "A", Limit: 15, Offset: 0, From: "Betulizer", To: "Alice"},
+				{Version: "v1", Query: "A", Limit: 15, Offset: 0, From: "Betulizer", To: "Bob"},
+				{Version: "v1", Query: "A", Limit: 15, Offset: 0, From: "Betulizer", To: "Charlie"},
+				{Version: "v1", Query: "A", Limit: 20, Offset: 0, From: "Betulizer", To: "David"},
 			},
 		},
 		{
@@ -57,10 +59,10 @@ func TestState_RequestsToMake(t *testing.T) {
 				unseen: nil,
 				ourID:  "Betulizer",
 			},
-			[]Request{ // Returns 66 bookmarks here
-				{"v1", "A", 45, 15, "Betulizer", "Alice"},
-				{"v1", "A", 4, 15, "Betulizer", "Bob"},
-				{"v1", "A", 17, 20, "Betulizer", "David"},
+			[]fedisearchports.Request{ // Returns 66 bookmarks here
+				{Version: "v1", Query: "A", Limit: 45, Offset: 15, From: "Betulizer", To: "Alice"},
+				{Version: "v1", Query: "A", Limit: 4, Offset: 15, From: "Betulizer", To: "Bob"},
+				{Version: "v1", Query: "A", Limit: 17, Offset: 20, From: "Betulizer", To: "David"},
 			},
 		},
 		{
@@ -76,28 +78,26 @@ func TestState_RequestsToMake(t *testing.T) {
 				unseen: nil,
 				ourID:  "Betulizer",
 			},
-			[]Request{
-				{"v1", "A", 17, 15 + 45, "Betulizer", "Alice"},
+			[]fedisearchports.Request{
+				{Version: "v1", Query: "A", Limit: 17, Offset: 15 + 45, From: "Betulizer", To: "Alice"},
 			},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := &State{
+			s := &fedisearchports.State{
 				Query:    tt.fields.query,
 				Seen:     tt.fields.seen,
 				Expected: tt.fields.expected,
 				Unseen:   tt.fields.unseen,
-				ourID:    tt.fields.ourID,
-
-				// NOTE(bouncepaw): this very special seed was used to pick
-				// test values very precisely. I pray nothing ever breaks,
-				// because changing the test values would be a chore.
-				random: rand.New(rand.NewSource(0b0111001101100001011011000110000101101101)),
 			}
+			// NOTE(bouncepaw): this very special seed was used to pick
+			// test values very precisely. I pray nothing ever breaks,
+			// because changing the test values would be a chore.
+			random := rand.New(rand.NewSource(0b0111001101100001011011000110000101101101))
 			reqs := slices.SortedFunc(
-				slices.Values(s.RequestsToMake()),
-				func(e Request, e2 Request) int {
+				slices.Values(requestsToMake(s, tt.fields.ourID, random)),
+				func(e fedisearchports.Request, e2 fedisearchports.Request) int {
 					return strings.Compare(e.To, e2.To)
 				},
 			)

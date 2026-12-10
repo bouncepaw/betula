@@ -24,14 +24,13 @@ import (
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
-	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
 type ActivityPub struct {
 	actorRepo          apports.ActorRepository
 	remoteBookmarkRepo apports.RemoteBookmarkRepository
-	noteParser         *parsing.NoteParser
+	noteParser         apports.NoteParser
 	settings           func() settingsports.Snapshot
 	signer             apports.Signer
 
@@ -44,13 +43,14 @@ var _ apports.ActivityPub = &ActivityPub{}
 func NewActivityPub(
 	actorRepo apports.ActorRepository,
 	remoteBookmarkRepo apports.RemoteBookmarkRepository,
+	noteParser apports.NoteParser,
 	settings func() settingsports.Snapshot,
 	signer apports.Signer,
 ) *ActivityPub {
 	return &ActivityPub{
 		actorRepo:          actorRepo,
 		remoteBookmarkRepo: remoteBookmarkRepo,
-		noteParser:         parsing.NewNoteParser(settings),
+		noteParser:         noteParser,
 		settings:           settings,
 		signer:             signer,
 

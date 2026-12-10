@@ -38,6 +38,7 @@ import (
 	archivingports "git.sr.ht/~bouncepaw/betula/ports/archiving"
 	authports "git.sr.ht/~bouncepaw/betula/ports/auth"
 	bookmarksports "git.sr.ht/~bouncepaw/betula/ports/bookmarks"
+	fedisearchports "git.sr.ht/~bouncepaw/betula/ports/fedisearch"
 	feedsports "git.sr.ht/~bouncepaw/betula/ports/feeds"
 	helpingports "git.sr.ht/~bouncepaw/betula/ports/helping"
 	imexports "git.sr.ht/~bouncepaw/betula/ports/imex"
@@ -66,18 +67,19 @@ var (
 )
 
 type Controller struct {
-	SvcAuth      authports.Service
-	SvcNotif     notifports.Service
-	SvcArchiving archivingports.Service
-	SvcLiking    likingports.Service
-	SvcRemarking remarkingports.Service
-	SvcFeeds     feedsports.Service
-	SvcSearching searchingports.Service
-	SvcHelping   helpingports.Service
-	SvcSettings  settingsports.Service
-	SvcBookmarks bookmarksports.Service
-	SvcImEx      imexports.Service
-	SvcFollow    apports.FollowService
+	SvcAuth       authports.Service
+	SvcNotif      notifports.Service
+	SvcArchiving  archivingports.Service
+	SvcLiking     likingports.Service
+	SvcRemarking  remarkingports.Service
+	SvcFeeds      feedsports.Service
+	SvcSearching  searchingports.Service
+	SvcHelping    helpingports.Service
+	SvcSettings   settingsports.Service
+	SvcBookmarks  bookmarksports.Service
+	SvcImEx       imexports.Service
+	SvcFollow     apports.FollowService
+	SvcFediSearch fedisearchports.Service
 
 	SvcRemoteBookmarks remotebookmarksports.Service
 

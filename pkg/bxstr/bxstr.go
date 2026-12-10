@@ -10,6 +10,7 @@ package bxstr
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"strings"
 	"unicode"
 )
@@ -31,6 +32,13 @@ func RandomWhatever() string {
 
 func TrimRightSpace(s string) string {
 	return strings.TrimRightFunc(s, unicode.IsSpace)
+}
+
+func Truncate(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	return strings.ToValidUTF8(s[:maxBytes], "") + fmt.Sprintf("… (%d bytes more)", len(s)-maxBytes)
 }
 
 // CommaSeparated takes a comma-separated sequence of words,

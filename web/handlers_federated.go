@@ -23,9 +23,9 @@ import (
 	"time"
 
 	"git.sr.ht/~bouncepaw/betula/fediverse"
-	"git.sr.ht/~bouncepaw/betula/fediverse/fedisearch"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
+	fedisearchports "git.sr.ht/~bouncepaw/betula/ports/fedisearch"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -391,7 +391,7 @@ type dataFedisearch struct {
 
 	Mutuals []types.Actor
 
-	State     *fedisearch.State // nil for empty fedisearch page
+	State     *fedisearchports.State // nil for empty fedisearch page
 	Bookmarks []types.RenderedRemoteBookmark
 }
 
@@ -413,7 +413,7 @@ func handlerFediSearch(w http.ResponseWriter, rq *http.Request) {
 	}
 
 	slog.Info("Make a federated search", "query", query)
-	var prevState, err = fedisearch.StateFromFormParams(rq.Form, fediverse.OurID())
+	var prevState, err = ctrl.SvcFediSearch.StateFromFormParams(rq.Context(), rq.Form)
 	if err != nil {
 		slog.Error("Failed to parse federated search state",
 			"query", query, "err", err)
@@ -421,7 +421,7 @@ func handlerFediSearch(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	renderedBookmarks, nextState, err := prevState.FetchPage(rq.Context(), ctrl.SvcRemoteBookmarks)
+	renderedBookmarks, nextState, err := ctrl.SvcFediSearch.FetchPage(rq.Context(), prevState)
 	if err != nil {
 		slog.Error("Failed to fetch federated search bookmarks",
 			"query", query, "err", err)
@@ -464,7 +464,7 @@ func postFediSearchAPI(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	req, err := fedisearch.ParseAPIRequest(data)
+	req, err := ctrl.SvcFediSearch.ParseAPIRequest(rq.Context(), data)
 	if err != nil {
 		slog.Error("Failed to parse fedisearch request", "err", err)
 		http.Error(w, "Failed to parse request", http.StatusForbidden)

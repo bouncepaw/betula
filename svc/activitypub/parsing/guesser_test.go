@@ -21,9 +21,9 @@ import (
 //go:embed testdata/*
 var fs embed.FS
 
-var testGuesser = NewGuesser(func() settingsports.Snapshot {
+var testGuesser = NewGuesser(NewNoteParser(func() settingsports.Snapshot {
 	return settingsports.Snapshot{SiteURL: "TEST"}
-})
+}))
 
 const json1 = `
 {

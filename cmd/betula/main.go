@@ -15,6 +15,7 @@ import (
 
 	"git.sr.ht/~bouncepaw/betula/db"
 	apgw "git.sr.ht/~bouncepaw/betula/gateways/activitypub"
+	fedisearchgw "git.sr.ht/~bouncepaw/betula/gateways/fedisearch"
 	webfingergw "git.sr.ht/~bouncepaw/betula/gateways/webfinger"
 	wwwgw "git.sr.ht/~bouncepaw/betula/gateways/www"
 	apsvc "git.sr.ht/~bouncepaw/betula/svc/activitypub"
@@ -25,6 +26,7 @@ import (
 	archivingsvc "git.sr.ht/~bouncepaw/betula/svc/archiving"
 	authsvc "git.sr.ht/~bouncepaw/betula/svc/auth"
 	bookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/bookmarks"
+	fedisearchsvc "git.sr.ht/~bouncepaw/betula/svc/fedisearch"
 	feedssvc "git.sr.ht/~bouncepaw/betula/svc/feeds"
 	helpingsvc "git.sr.ht/~bouncepaw/betula/svc/helping"
 	imexsvc "git.sr.ht/~bouncepaw/betula/svc/imex"
@@ -132,12 +134,13 @@ func newController(
 		repoSearch         = db.NewSearchRepo()
 
 		obeliskFetcher = archivingsvc.NewObeliskFetcher()
-		activityPub    = apgw.NewActivityPub(repoActor, repoRemoteBookmark, svcSettings.Current, signer)
+		noteParser     = parsing.NewNoteParser(svcSettings.Current)
+		activityPub    = apgw.NewActivityPub(repoActor, repoRemoteBookmark, noteParser, svcSettings.Current, signer)
 		www            = wwwgw.New(svcSettings.Current)
 		htmlSanitizer  = wwwgw.NewSanitizer()
 		webfinger      = webfingergw.New(svcSettings.Current)
 		asm            = assembly.New(svcSettings.Current)
-		guesser        = parsing.NewGuesser(svcSettings.Current)
+		guesser        = parsing.NewGuesser(noteParser)
 
 		// One day, all shall be in services!
 		svcNotif     = notifsvc.New(repoNotif)
@@ -165,12 +168,19 @@ func newController(
 			activityPub,
 			svcSettings.Current,
 		)
-		svcFeeds     = feedssvc.New(repoLocalBookmark, svcSettings.Current)
-		svcSearching = searchsvc.New(repoSearch)
-		svcHelping   = helpingsvc.New()
-		svcImEx      = imexsvc.New(repoLocalBookmark, www, svcSettings.Current)
-		svcFollow    = apsvc.NewFollowService(repoActor, www, activityPub, webfinger, asm, repoNotif, svcSettings.Current)
-		svcBookmarks = bookmarkssvc.New(repoLocalBookmark, asm, activityPub, svcSettings.Current)
+		svcFeeds      = feedssvc.New(repoLocalBookmark, svcSettings.Current)
+		svcSearching  = searchsvc.New(repoSearch)
+		svcHelping    = helpingsvc.New()
+		svcImEx       = imexsvc.New(repoLocalBookmark, www, svcSettings.Current)
+		svcFollow     = apsvc.NewFollowService(repoActor, www, activityPub, webfinger, asm, repoNotif, svcSettings.Current)
+		svcBookmarks  = bookmarkssvc.New(repoLocalBookmark, asm, activityPub, svcSettings.Current)
+		svcFediSearch = fedisearchsvc.New(
+			repoActor,
+			fedisearchgw.New(signer, svcSettings.Current),
+			noteParser,
+			svcRemoteBookmarks,
+			svcSettings.Current,
+		)
 	)
 
 	if err := svcSettings.ApplyLoggingSettings(context.Background()); err != nil {
@@ -178,18 +188,19 @@ func newController(
 	}
 
 	return web.Controller{
-		SvcAuth:      svcAuth,
-		SvcNotif:     svcNotif,
-		SvcArchiving: svcArchiving,
-		SvcLiking:    svcLiking,
-		SvcRemarking: svcRemarking,
-		SvcFeeds:     svcFeeds,
-		SvcSearching: svcSearching,
-		SvcHelping:   svcHelping,
-		SvcSettings:  svcSettings,
-		SvcBookmarks: svcBookmarks,
-		SvcImEx:      svcImEx,
-		SvcFollow:    svcFollow,
+		SvcAuth:       svcAuth,
+		SvcNotif:      svcNotif,
+		SvcArchiving:  svcArchiving,
+		SvcLiking:     svcLiking,
+		SvcRemarking:  svcRemarking,
+		SvcFeeds:      svcFeeds,
+		SvcSearching:  svcSearching,
+		SvcHelping:    svcHelping,
+		SvcSettings:   svcSettings,
+		SvcBookmarks:  svcBookmarks,
+		SvcImEx:       svcImEx,
+		SvcFollow:     svcFollow,
+		SvcFediSearch: svcFediSearch,
 
 		SvcRemoteBookmarks: svcRemoteBookmarks,
 

@@ -4,97 +4,66 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-package fedisearch
+package fedisearchsvc
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"maps"
 	"math"
 	"math/rand"
-	"net/http"
 	"net/url"
 	"slices"
 	"sync"
 	"time"
 
-	"git.sr.ht/~bouncepaw/betula/db"
-	"git.sr.ht/~bouncepaw/betula/fediverse"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
+	fedisearchports "git.sr.ht/~bouncepaw/betula/ports/fedisearch"
 	remotebookmarksports "git.sr.ht/~bouncepaw/betula/ports/remotebookmarks"
-	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
-	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
-var (
-	actorRepo  = db.NewActorRepo()
-	noteParser = parsing.NewNoteParser(settingshim.Current)
-)
-
-type Request struct {
-	Version string `json:"version"`
-	Query   string `json:"query"`
-	Limit   int    `json:"limit"`
-	Offset  int    `json:"offset"`
-	From    string `json:"from"`
-	To      string `json:"to"`
+type Service struct {
+	actorRepo  fedisearchports.ActorRepository
+	gateway    fedisearchports.Gateway
+	noteParser apports.NoteParser
+	renderer   remotebookmarksports.Service
+	settings   func() settingsports.Snapshot
 }
 
-// Provider provides search results as per the query.
-type Provider interface {
-	// QueryV1 requests search results from the provider. The query
-	// parsing procedure is up to the provider. Future versions might
-	// have different API.
-	//
-	// Cursor is optional, and is an ActivityPub ID of the oldest
-	// bookmark on the previous page. A nil cursor means we are
-	// asking for the first page.
-	QueryV1(query string, cursor *string) ([]types.RenderedRemoteBookmark, error)
+var _ fedisearchports.Service = &Service{}
+
+func New(
+	actorRepo fedisearchports.ActorRepository,
+	gateway fedisearchports.Gateway,
+	noteParser apports.NoteParser,
+	renderer remotebookmarksports.Service,
+	settings func() settingsports.Snapshot,
+) *Service {
+	return &Service{
+		actorRepo:  actorRepo,
+		gateway:    gateway,
+		noteParser: noteParser,
+		renderer:   renderer,
+		settings:   settings,
+	}
 }
 
-type response struct {
-	MoreAvailable int            `json:"more_available"`
-	Bookmarks     []apports.Dict `json:"bookmarks"`
+func (svc *Service) ourID() string {
+	var s = svc.settings()
+	return s.SiteURL + "/@" + s.AdminUsername
 }
 
-// State is the current state of a federated search request from
-// betulist's point of view.
-type State struct {
-	Query string
-	// Seen maps actors to number of bookmarks already seen.
-	// When requesting more bookmarks, these values become
-	// values of the "offset" field.
-	Seen map[string]int
-
-	// Expected maps actors to number of bookmarks expected
-	// to be possible to request. These values come from
-	// the "moreAvailable" field.
-	Expected map[string]int
-
-	// Unseen lists actor that have not been
-	// requested for bookmarks yet, so it's unknown how many
-	// do they have.
-	Unseen []string
-
-	ourID  string
-	random *rand.Rand
-}
-
-// StateFromFormParams fetches fields with serialized state
-// and constructs it from them.
-func StateFromFormParams(params url.Values, ourID string) (*State, error) {
+func (svc *Service) StateFromFormParams(ctx context.Context, params url.Values) (*fedisearchports.State, error) {
 	var (
-		s = State{
+		s = fedisearchports.State{
 			Query:    params.Get("query"),
 			Seen:     make(map[string]int),
 			Unseen:   make([]string, 0),
 			Expected: make(map[string]int),
-			ourID:    ourID,
-			random:   rand.New(rand.NewSource(time.Now().Unix())),
 		}
 		seenJSON     = []byte(params.Get("seen"))
 		unseenJSON   = []byte(params.Get("unseen"))
@@ -116,7 +85,7 @@ func StateFromFormParams(params url.Values, ourID string) (*State, error) {
 
 	// First page:
 	if len(seenJSON) == 0 && len(unseenJSON) == 0 && len(expectedJSON) == 0 {
-		mutuals, err := actorRepo.GetMutuals(context.Background())
+		mutuals, err := svc.actorRepo.GetMutuals(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -127,74 +96,45 @@ func StateFromFormParams(params url.Values, ourID string) (*State, error) {
 	return &s, nil
 }
 
-func (s *State) SeenSerialized() string {
-	var bytes, err = json.Marshal(s.Seen)
-	if err != nil {
-		slog.Error("Error serializing seen", "err", err)
-		return ""
-	}
-	return string(bytes)
-}
-
-func (s *State) UnseenSerialized() string {
-	var bytes, err = json.Marshal(s.Unseen)
-	if err != nil {
-		slog.Error("Error serializing unseen", "err", err)
-		return ""
-	}
-	return string(bytes)
-}
-
-func (s *State) ExpectedSerialized() string {
-	var bytes, err = json.Marshal(s.Expected)
-	if err != nil {
-		slog.Error("Error serializing expected", "err", err)
-		return ""
-	}
-	return string(bytes)
-}
-
-// RequestsToMake returns a list of requests to make.
+// requestsToMake returns a list of requests to make.
 // It arranges the requests in such a way that about
 // 65 bookmarks are expected to be received.
-func (s *State) RequestsToMake() []Request {
+func requestsToMake(s *fedisearchports.State, ourID string, random *rand.Rand) []fedisearchports.Request {
 	var (
 		choice   = Choice{}
-		requests []Request
+		requests []fedisearchports.Request
 	)
-	choice.fillFor(maps.Clone(s.Expected), slices.Clone(s.Unseen), s.random)
+	choice.fillFor(maps.Clone(s.Expected), slices.Clone(s.Unseen), random)
 
 	for actorID, limit := range choice {
-		requests = append(requests, Request{
+		requests = append(requests, fedisearchports.Request{
 			Version: "v1",
 			Query:   s.Query,
 			Limit:   limit,
 			Offset:  s.Seen[actorID],
-			From:    s.ourID,
+			From:    ourID,
 			To:      actorID,
 		})
 	}
 	return requests
 }
 
-func (s *State) FetchPage(
+func (svc *Service) FetchPage(
 	ctx context.Context,
-	renderer remotebookmarksports.Service,
-) ([]types.RenderedRemoteBookmark, *State, error) {
-	var newState = &State{
+	s *fedisearchports.State,
+) ([]types.RenderedRemoteBookmark, *fedisearchports.State, error) {
+	var newState = &fedisearchports.State{
 		Query:    s.Query,
 		Seen:     maps.Clone(s.Seen),
 		Expected: map[string]int{},
 		Unseen:   slices.Clone(s.Unseen),
-		ourID:    s.ourID,
-		random:   s.random,
 	}
 
 	var mutex sync.Mutex
 	var requestedActors []string
 	var bookmarks []types.RemoteBookmark
 
-	var reqs = s.RequestsToMake()
+	var reqs = requestsToMake(s, svc.ourID(), rand.New(rand.NewSource(time.Now().Unix())))
 	slog.Info("Making federated search requests",
 		"len(reqs)", len(reqs), "query", s.Query)
 
@@ -205,7 +145,7 @@ func (s *State) FetchPage(
 		requestedActors = append(requestedActors, req.To)
 		go func() {
 			defer wg.Done()
-			var ok = s.doRequest(i, req, newState, &bookmarks, &mutex)
+			var ok = svc.doRequest(ctx, i, req, newState, &bookmarks, &mutex)
 			if !ok {
 				mutex.Lock()
 				delete(newState.Expected, req.To)
@@ -219,53 +159,23 @@ func (s *State) FetchPage(
 	newState.Unseen = slices.DeleteFunc(newState.Unseen, func(s string) bool {
 		return slices.Contains(requestedActors, s)
 	})
-	rendered, _ := renderer.Render(ctx, bookmarks)
+	rendered, _ := svc.renderer.Render(ctx, bookmarks)
 	return rendered, newState, nil
 }
 
-func (s *State) NextPageExpected() bool {
-	return len(s.Expected) > 0
-}
-
-func (s *State) doRequest(i int, req Request,
-	newState *State, bookmarks *[]types.RemoteBookmark,
+func (svc *Service) doRequest(ctx context.Context, i int, req fedisearchports.Request,
+	newState *fedisearchports.State, bookmarks *[]types.RemoteBookmark,
 	mutex *sync.Mutex) (ok bool) {
-	var theJSON, err = json.Marshal(req)
+	var resp, err = svc.gateway.Query(ctx, req)
 	if err != nil {
-		slog.Error("Failed to marshal request", "req", req, "i", i, "err", err)
-		return false
-	}
-
-	theURL, err := url.Parse(req.To)
-	if err != nil {
-		slog.Error("Failed to parse url", "url", req.To, "err", err)
-		return false
-	}
-
-	bytes, status, err := fediverse.PostSignedDocumentToAddress(
-		theJSON, "application/json", "application/json",
-		fmt.Sprintf("https://%s/.well-known/betula-federated-search", theURL.Host))
-	if err != nil || status != http.StatusOK {
 		slog.Error("Failed to fetch bookmarks",
-			"err", err, "status", status, "to", req.To)
+			"err", err, "to", req.To)
 		return false
 	}
-
-	slog.Info("Sent request",
-		"req", req)
-
-	var resp response
-	err = json.Unmarshal(bytes, &resp)
-	if err != nil {
-		slog.Error("Failed to unmarshal response", "err", err, "resp", string(bytes), "i", i)
-		return false
-	}
-
-	slog.Info("Got response", "resp", resp, "to", req.To, "payload", string(bytes))
 
 	var foundBookmarks []types.RemoteBookmark
 	for _, bookmark := range resp.Bookmarks {
-		bm, err := noteParser.BookmarkFromNote(bookmark)
+		bm, err := svc.noteParser.BookmarkFromNote(bookmark)
 		if err != nil {
 			slog.Error("Failed to unmarshal bookmark", "err", err, "bookmark", bm, "i", i)
 			continue
@@ -282,6 +192,30 @@ func (s *State) doRequest(i int, req Request,
 	mutex.Unlock()
 
 	return true
+}
+
+func (svc *Service) ParseAPIRequest(ctx context.Context, data []byte) (*fedisearchports.Request, error) {
+	var req fedisearchports.Request
+	var err = json.Unmarshal(data, &req)
+	if err != nil {
+		return nil, err
+	}
+
+	status, err := svc.actorRepo.SubscriptionStatus(ctx, req.From)
+	if err != nil {
+		return nil, err
+	}
+
+	switch {
+	case req.Version != "v1":
+		return nil, fedisearchports.ErrUnsupportedVersion
+	case req.To != svc.ourID():
+		return nil, fedisearchports.ErrWrongTo
+	case status != types.SubscriptionMutual:
+		return nil, fedisearchports.ErrNotMutual
+	}
+
+	return &req, nil
 }
 
 type Choice map[string]int
