@@ -11,6 +11,7 @@ import (
 	"log/slog"
 
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 )
 
 type Guesser struct {
@@ -24,9 +25,9 @@ type Guesser struct {
 
 var _ apports.Guesser = (*Guesser)(nil)
 
-func NewGuesser(siteURLFn func() string) *Guesser {
+func NewGuesser(settings func() settingsports.Snapshot) *Guesser {
 	g := &Guesser{
-		noteParser:     NewNoteParser(siteURLFn),
+		noteParser:     NewNoteParser(settings),
 		followParser:   NewFollowParser(),
 		likeParser:     NewLikeParser(),
 		announceParser: NewAnnounceParser(),

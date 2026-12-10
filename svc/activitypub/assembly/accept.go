@@ -20,7 +20,7 @@ func (asm *Assembler) NewAccept(acceptedActivity apports.Dict) (json.RawMessage,
 	delete(acceptedActivity, "@context")
 	return json.Marshal(apports.Dict{
 		"@context": atContext,
-		"id":       fmt.Sprintf("%s/temp/%s", asm.siteURLFn(), bxstr.RandomWhatever()),
+		"id":       fmt.Sprintf("%s/temp/%s", asm.settings().SiteURL, bxstr.RandomWhatever()),
 		"type":     "Accept",
 		"actor":    asm.actor(),
 		"object":   acceptedActivity,

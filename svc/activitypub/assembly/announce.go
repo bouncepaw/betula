@@ -16,7 +16,7 @@ func (asm *Assembler) NewAnnounce(originalURL string, remarkURL string) (json.Ra
 		"type":     "Announce",
 		"actor": map[string]string{
 			"id":                asm.actor(),
-			"preferredUsername": asm.adminUsernameFn(),
+			"preferredUsername": asm.settings().AdminUsername,
 		},
 		"id":     remarkURL,
 		"object": originalURL,

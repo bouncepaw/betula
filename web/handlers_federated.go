@@ -27,7 +27,6 @@ import (
 	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
-	"git.sr.ht/~bouncepaw/betula/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -153,10 +152,11 @@ func getBookmarkFedi(w http.ResponseWriter, rq *http.Request) {
 }
 
 func getWebFinger(w http.ResponseWriter, rq *http.Request) {
-	adminUsername := settings.AdminUsername()
+	settings := ctrl.SvcSettings.Current()
+	adminUsername := settings.AdminUsername
 
 	resource := rq.FormValue("resource")
-	expected := fmt.Sprintf("acct:%s@%s", adminUsername, types.CleanerLink(settings.SiteURL()))
+	expected := fmt.Sprintf("acct:%s@%s", adminUsername, types.CleanerLink(settings.SiteURL))
 	if resource != expected {
 		slog.Info("WebFinger: unexpected resource", "resource", resource)
 		handlerNotFound(w, rq)
@@ -171,7 +171,7 @@ func getWebFinger(w http.ResponseWriter, rq *http.Request) {
       "href":"%s/@%s"
     }
   ]
-}`, expected, settings.SiteURL(), adminUsername)
+}`, expected, settings.SiteURL, adminUsername)
 	w.Header().Set("Content-Type", "application/ld+json; profile=\"https://www.w3.org/ns/activitystreams\"")
 	if _, err := fmt.Fprint(w, doc); err != nil {
 		slog.Error("Error when serving WebFinger", "err", err)
@@ -180,8 +180,9 @@ func getWebFinger(w http.ResponseWriter, rq *http.Request) {
 
 func getLocalActorObject(w http.ResponseWriter, rq *http.Request) {
 	var (
-		siteURL       = settings.SiteURL()
-		adminUsername = settings.AdminUsername()
+		settings      = ctrl.SvcSettings.Current()
+		siteURL       = settings.SiteURL
+		adminUsername = settings.AdminUsername
 
 		b   bytes.Buffer
 		enc = json.NewEncoder(&b)
@@ -197,9 +198,9 @@ func getLocalActorObject(w http.ResponseWriter, rq *http.Request) {
 		"type":              "Person",
 		"id":                fediverse.OurID(),
 		"preferredUsername": adminUsername,
-		"name":              settings.SiteName(),
+		"name":              settings.SiteName,
 		"inbox":             siteURL + "/inbox",
-		"summary":           settings.SiteDescriptionHTML(),
+		"summary":           settings.SiteDescriptionHTML,
 		"publicKey": map[string]string{
 			"id":           fediverse.OurID() + "#main-key",
 			"owner":        fediverse.OurID(),
@@ -214,7 +215,7 @@ func getLocalActorObject(w http.ResponseWriter, rq *http.Request) {
 			"mediaType": "image/png",
 			"url":       siteURL + "/static/pix/favicon.png",
 		},
-		"webfinger": fmt.Sprintf("acct:%s@%s", adminUsername, settings.SiteDomain()),
+		"webfinger": fmt.Sprintf("acct:%s@%s", adminUsername, settings.SiteDomain),
 	})
 	if err != nil {
 		slog.Error("Failed to marshal actor activity", "err", err)
@@ -232,6 +233,7 @@ func getNodeInfo(w http.ResponseWriter, rq *http.Request) {
 	// See:
 	// => https://github.com/jhass/nodeinfo/blob/main/schemas/2.0/example.json
 	// => https://mastodon.social/nodeinfo/2.0
+	settings := ctrl.SvcSettings.Current()
 	bookmarkCount, err := ctrl.RepoLocalBookmarks.BookmarkCount(rq.Context(), false)
 	if err != nil {
 		slog.Error("Failed to count bookmarks for /nodeinfo/2.0", "err", err)
@@ -260,8 +262,8 @@ func getNodeInfo(w http.ResponseWriter, rq *http.Request) {
 			"localComments":  0,
 		},
 		"metadata": map[string]string{
-			"nodeName":        settings.SiteName(),
-			"nodeDescription": settings.SiteDescriptionMycomarkup(),
+			"nodeName":        settings.SiteName,
+			"nodeDescription": settings.SiteDescriptionMycomarkup,
 		},
 	})
 	if err != nil {
@@ -288,7 +290,7 @@ func getWellKnownNodeInfo(w http.ResponseWriter, rq *http.Request) {
 		]
 	}`
 	w.Header().Set("Content-Type", "application/json")
-	if _, err := fmt.Fprintf(w, doc, settings.SiteURL()); err != nil {
+	if _, err := fmt.Fprintf(w, doc, ctrl.SvcSettings.Current().SiteURL); err != nil {
 		slog.Error("Error when serving /.well-known/nodeinfo", "err", err)
 	}
 }
@@ -373,7 +375,7 @@ remarking:
 	}
 	bookmark.ID = int(id)
 
-	if settings.FederationEnabled() && formData.Visibility == types.Public {
+	if ctrl.SvcSettings.Current().FederationEnabled && formData.Visibility == types.Public {
 		err = ctrl.SvcRemarking.BroadcastCreateRemark(rq.Context(), *bookmark)
 		if err != nil {
 			slog.Error("Failed to broadcast remark", "err", err, "url", formData.URL, "id", id)

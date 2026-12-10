@@ -18,15 +18,15 @@ import (
 	"git.sr.ht/~bouncepaw/betula/db"
 	"git.sr.ht/~bouncepaw/betula/pkg/httpsig"
 	"git.sr.ht/~bouncepaw/betula/ports/settings"
-	"git.sr.ht/~bouncepaw/betula/settings"
+	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 )
 
-var settingsRepo = &db.SettingsRepo{}
+var settingsRepo = db.NewSettingsRepo()
 var actorRepo = db.NewActorRepo()
 
 // SignRequest signs the request.
 func SignRequest(rq *http.Request, content []byte) {
-	keyId := settings.SiteURL() + "/@" + settings.AdminUsername() + "#main-key"
+	keyId := settingshim.SiteURL() + "/@" + settingshim.AdminUsername() + "#main-key"
 	httpsig.SignRequest(keyId, privateKey, rq, content)
 }
 

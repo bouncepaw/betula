@@ -10,6 +10,7 @@ import (
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	likingports "git.sr.ht/~bouncepaw/betula/ports/liking"
 	remotebookmarksports "git.sr.ht/~bouncepaw/betula/ports/remotebookmarks"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	wwwports "git.sr.ht/~bouncepaw/betula/ports/www"
 )
 
@@ -18,10 +19,7 @@ type Service struct {
 	localBookmarkRepo  likingports.LocalBookmarkRepository
 	remoteBookmarkRepo remotebookmarksports.RemoteBookmarkRepository
 	activityPub        apports.ActivityPub
-
-	siteURLFn       func() string
-	adminUsernameFn func() string
-	siteDomainFn    func() string
+	settings           func() settingsports.Snapshot
 }
 
 var _ remotebookmarksports.Service = (*Service)(nil)
@@ -31,18 +29,14 @@ func New(
 	localBookmarkRepo likingports.LocalBookmarkRepository,
 	remoteBookmarkRepo remotebookmarksports.RemoteBookmarkRepository,
 	activityPub apports.ActivityPub,
-	siteURLFn func() string,
-	adminUsernameFn func() string,
-	siteDomainFn func() string,
+	settings func() settingsports.Snapshot,
 ) *Service {
 	return &Service{
 		sanitizer:          sanitizer,
 		localBookmarkRepo:  localBookmarkRepo,
 		remoteBookmarkRepo: remoteBookmarkRepo,
 		activityPub:        activityPub,
-		siteURLFn:          siteURLFn,
-		adminUsernameFn:    adminUsernameFn,
-		siteDomainFn:       siteDomainFn,
+		settings:           settings,
 	}
 }
 

@@ -17,7 +17,6 @@ import (
 
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	wwwports "git.sr.ht/~bouncepaw/betula/ports/www"
-	"git.sr.ht/~bouncepaw/betula/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -99,11 +98,11 @@ func collectionStub(w http.ResponseWriter, id string) {
 }
 
 func getFollowersFedi(w http.ResponseWriter, rq *http.Request) {
-	collectionStub(w, settings.SiteURL()+"/followers")
+	collectionStub(w, ctrl.SvcSettings.Current().SiteURL+"/followers")
 }
 
 func getFollowingFedi(w http.ResponseWriter, rq *http.Request) {
-	collectionStub(w, settings.SiteURL()+"/following")
+	collectionStub(w, ctrl.SvcSettings.Current().SiteURL+"/following")
 }
 
 func getFollowersWeb(w http.ResponseWriter, rq *http.Request) {

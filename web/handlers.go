@@ -55,7 +55,6 @@ import (
 	"git.sr.ht/~bouncepaw/betula/fediverse"
 	"git.sr.ht/~bouncepaw/betula/jobs"
 	"git.sr.ht/~bouncepaw/betula/jobs/jobtype"
-	"git.sr.ht/~bouncepaw/betula/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -382,7 +381,7 @@ func getRandom(w http.ResponseWriter, rq *http.Request) {
 		Random:               true,
 		TotalBookmarks:       totalBookmarks,
 		BookmarkGroupsInPage: groups,
-		SiteDescription:      settings.SiteDescriptionHTML(),
+		SiteDescription:      ctrl.SvcSettings.Current().SiteDescriptionHTML,
 		dataCommon:           common,
 	})
 }
@@ -414,8 +413,9 @@ func handlerAt(w http.ResponseWriter, rq *http.Request) {
 		userAtHost           = strings.TrimPrefix(rq.URL.Path, "/@")
 		user, host, isRemote = strings.Cut(userAtHost, "@")
 		authed               = request{rq}.Authorized()
-		ourUsername          = settings.AdminUsername()
-		ourDomain            = settings.SiteDomain()
+		settings             = ctrl.SvcSettings.Current()
+		ourUsername          = settings.AdminUsername
+		ourDomain            = settings.SiteDomain
 	)
 
 	switch {
@@ -523,18 +523,19 @@ func getMyProfile(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
+	settings := ctrl.SvcSettings.Current()
 	common := emptyCommon()
 	common.head = template.HTML(fmt.Sprintf(`
 	<link rel="alternate" type='%[1]s' href="/@%[3]s">
 	<link rel="alternate" type='%[2]s' href="/@%[3]s">
-`, types.ActivityType, types.OtherActivityType, settings.AdminUsername()))
+`, types.ActivityType, types.OtherActivityType, settings.AdminUsername))
 
 	templateExec(w, rq, templateMyProfile, dataMyProfile{
 		dataCommon: common,
 
-		SiteURL:        settings.SiteURL(),
-		Nickname:       fmt.Sprintf("@%s@%s", settings.AdminUsername(), settings.SiteDomain()),
-		Summary:        settings.SiteDescriptionHTML(),
+		SiteURL:        settings.SiteURL,
+		Nickname:       fmt.Sprintf("@%s@%s", settings.AdminUsername, settings.SiteDomain),
+		Summary:        settings.SiteDescriptionHTML,
 		LinkCount:      bookmarkCount,
 		TagCount:       tagCount,
 		FollowingCount: followingCount,
@@ -550,7 +551,7 @@ type dataBookmarklet struct {
 func getBookmarklet(w http.ResponseWriter, rq *http.Request) {
 	templateExec(w, rq, templateBookmarklet, dataBookmarklet{
 		dataCommon: emptyCommon(),
-		Script:     fmt.Sprintf(bookmarkletScript, settings.SiteURL()),
+		Script:     fmt.Sprintf(bookmarkletScript, ctrl.SvcSettings.Current().SiteURL),
 	})
 }
 
@@ -583,7 +584,7 @@ func getEnglishHelp(w http.ResponseWriter, rq *http.Request) {
 }
 
 func getPrivateCustomJS(w http.ResponseWriter, rq *http.Request) {
-	var js = settings.PrivateCustomJS()
+	var js = ctrl.SvcSettings.Current().PrivateCustomJS
 	if js == "" {
 		slog.Info("No custom private JS found; 404")
 		http.NotFound(w, rq)
@@ -598,7 +599,7 @@ func getPrivateCustomJS(w http.ResponseWriter, rq *http.Request) {
 }
 
 func getPublicCustomJS(w http.ResponseWriter, rq *http.Request) {
-	var js = settings.PublicCustomJS()
+	var js = ctrl.SvcSettings.Current().PublicCustomJS
 	if js == "" {
 		slog.Info("No custom public JS found; 404")
 		http.NotFound(w, rq)
@@ -627,7 +628,7 @@ func getStyle(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	_, err = io.WriteString(w, settings.CustomCSS())
+	_, err = io.WriteString(w, ctrl.SvcSettings.Current().CustomCSS)
 	if err != nil {
 		slog.Error("Failed to write custom CSS", "err", err)
 		return
@@ -776,18 +777,7 @@ type dataSettings struct {
 func getSettings(w http.ResponseWriter, rq *http.Request) {
 	isFirstRun := rq.FormValue("first-run") == "true"
 	templateExec(w, rq, templateSettings, dataSettings{
-		Settings: types.Settings{
-			NetworkHost:               settings.NetworkHost(),
-			NetworkPort:               settings.NetworkPort(),
-			SiteName:                  settings.SiteName(),
-			SiteTitle:                 settings.SiteTitle(),
-			SiteDescriptionMycomarkup: settings.SiteDescriptionMycomarkup(),
-			SiteURL:                   settings.SiteURL(),
-			CustomCSS:                 settings.CustomCSS(),
-			FederationEnabled:         settings.FederationEnabled(),
-			PublicCustomJS:            settings.PublicCustomJS(),
-			PrivateCustomJS:           settings.PrivateCustomJS(),
-		},
+		Settings:    ctrl.SvcSettings.Current().Settings,
 		dataCommon:  emptyCommon(),
 		FirstRun:    isFirstRun,
 		RequestHost: rq.Host,
@@ -810,7 +800,7 @@ func postSettings(w http.ResponseWriter, rq *http.Request) {
 
 	// If the port ≤ 0 or not really numeric, show error.
 	if port, err := strconv.Atoi(rq.FormValue("network-port")); err != nil || port <= 0 {
-		newSettings.NetworkPort = settings.NetworkPort()
+		newSettings.NetworkPort = ctrl.SvcSettings.Current().NetworkPort
 		templateExec(w, rq, templateSettings, dataSettings{
 			Settings:   newSettings,
 			ErrBadPort: true,
@@ -818,13 +808,16 @@ func postSettings(w http.ResponseWriter, rq *http.Request) {
 		})
 		return
 	} else {
-		newSettings.NetworkPort = settings.ValidatePortFromWeb(port)
+		newSettings.NetworkPort = uint(port)
 	}
 
-	oldPort := settings.NetworkPort()
-	oldHost := settings.NetworkHost()
-	settings.SetSettings(newSettings)
-	if oldPort != settings.NetworkPort() || oldHost != settings.NetworkHost() {
+	old := ctrl.SvcSettings.Current()
+	if err := ctrl.SvcSettings.SaveSettings(rq.Context(), newSettings); err != nil {
+		slog.Error("Failed to save settings", "err", err)
+		http.Error(w, "Failed to save settings", http.StatusInternalServerError)
+		return
+	}
+	if updated := ctrl.SvcSettings.Current(); updated.NetworkPort != old.NetworkPort || updated.NetworkHost != old.NetworkHost {
 		restartServer()
 	}
 	if isFirstRun {
@@ -859,7 +852,7 @@ func postDeleteBookmark(w http.ResponseWriter, rq *http.Request) {
 	}
 	http.Redirect(w, rq, "/", http.StatusSeeOther)
 
-	if settings.FederationEnabled() {
+	if ctrl.SvcSettings.Current().FederationEnabled {
 		go func(bookmark types.Bookmark) {
 			if bookmark.Visibility != types.Public {
 				return
@@ -1164,7 +1157,7 @@ func postEditBookmarkTags(w http.ResponseWriter, rq *http.Request) {
 	next := rq.FormValue("next")
 	http.Redirect(w, rq, next, http.StatusSeeOther)
 
-	if settings.FederationEnabled() {
+	if ctrl.SvcSettings.Current().FederationEnabled {
 		// TODO: synchronous
 		go func(id int) {
 			// the handler never modifies the bookmark visibility, so we don't care about the past, so we only look at the current value
@@ -1310,7 +1303,7 @@ func postEditBookmark(w http.ResponseWriter, rq *http.Request) {
 	http.Redirect(w, rq, fmt.Sprintf("/%d", bookmark.ID), http.StatusSeeOther)
 	slog.Info("Edited bookmark", "bookmarkID", bookmark.ID)
 
-	if settings.FederationEnabled() {
+	if ctrl.SvcSettings.Current().FederationEnabled {
 		go func(bookmark types.Bookmark, oldVisibility types.Visibility) {
 			wasPublic := oldVisibility == types.Public
 			isPublic := bookmark.Visibility == types.Public
@@ -1615,7 +1608,7 @@ func postSaveBookmark(w http.ResponseWriter, rq *http.Request) {
 
 	http.Redirect(w, rq, fmt.Sprintf("/%d", id), http.StatusSeeOther)
 
-	if settings.FederationEnabled() {
+	if ctrl.SvcSettings.Current().FederationEnabled {
 		go func(bookmark types.Bookmark) {
 			if bookmark.Visibility != types.Public {
 				return
@@ -1761,13 +1754,14 @@ type dataFeed struct {
 
 func getIndex(w http.ResponseWriter, rq *http.Request) {
 	authed := request{rq}.Authorized()
+	settings := ctrl.SvcSettings.Current()
 	common := emptyCommon()
 	common.head = template.HTML(fmt.Sprintf(`
 	<link rel="alternate" type="application/rss+xml" title="Daily digest feed (recommended)" href="/digest-rss">
 	<link rel="alternate" type="application/rss+xml" title="Individual bookmarks feed" href="/bookmarks-rss">
 	<link rel="alternate" type='%[1]s' href="/@%[3]s">
 	<link rel="alternate" type='%[2]s' href="/@%[3]s">
-`, types.ActivityType, types.OtherActivityType, settings.AdminUsername()))
+`, types.ActivityType, types.OtherActivityType, settings.AdminUsername))
 
 	currentPage := extractPage(rq)
 	bookmarks, totalBookmarks, err := ctrl.RepoLocalBookmarks.Bookmarks(rq.Context(), authed, currentPage)
@@ -1787,7 +1781,7 @@ func getIndex(w http.ResponseWriter, rq *http.Request) {
 	templateExec(w, rq, templateFeed, dataFeed{
 		TotalBookmarks:       totalBookmarks,
 		BookmarkGroupsInPage: groups,
-		SiteDescription:      settings.SiteDescriptionHTML(),
+		SiteDescription:      settings.SiteDescriptionHTML,
 		dataCommon:           common,
 	})
 }
@@ -1798,7 +1792,7 @@ func getServiceWorker(w http.ResponseWriter, r *http.Request) {
 
 func getManifest(w http.ResponseWriter, r *http.Request) {
 	manifest, err := json.Marshal(map[string]any{
-		"name":      settings.SiteName(),
+		"name":      ctrl.SvcSettings.Current().SiteName,
 		"display":   "standalone",
 		"start_url": "/",
 		"share_target": map[string]any{

@@ -21,14 +21,14 @@ import (
 )
 
 func (asm *Assembler) DeleteNote(bookmarkID int) (json.RawMessage, error) {
-	id := fmt.Sprintf("%s/%d", asm.siteURLFn(), bookmarkID)
+	id := fmt.Sprintf("%s/%d", asm.settings().SiteURL, bookmarkID)
 	activity := apports.Dict{
 		"@context": atContext,
 		"type":     "Delete",
 		"actor":    asm.actor(),
 		"to": []string{
 			publicAudience,
-			fmt.Sprintf("%s/followers", asm.siteURLFn()),
+			fmt.Sprintf("%s/followers", asm.settings().SiteURL),
 		},
 		"id":     id + "?delete",
 		"object": id,
@@ -114,7 +114,7 @@ func (asm *Assembler) writeContentAndTags(
 			*/
 			content.WriteString(
 				fmt.Sprintf(`<a href="%s/tag/%s" class="mention hashtag" rel="tag">#<span>%s</span></a>`,
-					asm.siteURLFn(),
+					asm.settings().SiteURL,
 					tag.Name,
 					tag.Name,
 				))
@@ -123,7 +123,7 @@ func (asm *Assembler) writeContentAndTags(
 			tags = append(tags, apports.Dict{
 				"type": "Hashtag",
 				"name": "#" + tag.Name, // The # is needed
-				"href": fmt.Sprintf("%s/tag/%s", asm.siteURLFn(), tag.Name),
+				"href": fmt.Sprintf("%s/tag/%s", asm.settings().SiteURL, tag.Name),
 			})
 		}
 		content.WriteString("</p>")
@@ -167,12 +167,12 @@ func (asm *Assembler) NoteFromBookmark(bookmark types.Bookmark) (apports.Dict, e
 	object := apports.Dict{
 		"@context":     theCoolContext,
 		"type":         "Note",
-		"id":           fmt.Sprintf("%s/%d", asm.siteURLFn(), bookmark.ID),
+		"id":           fmt.Sprintf("%s/%d", asm.settings().SiteURL, bookmark.ID),
 		"actor":        asm.actor(),
 		"attributedTo": asm.actor(),
 		"to": []string{
 			publicAudience,
-			fmt.Sprintf("%s/followers", asm.siteURLFn()),
+			fmt.Sprintf("%s/followers", asm.settings().SiteURL),
 		},
 		"published": published,
 
@@ -226,7 +226,7 @@ func (asm *Assembler) CreateNote(bookmark types.Bookmark) (json.RawMessage, erro
 		return nil, err
 	}
 	activity["type"] = "Create"
-	activity["id"] = fmt.Sprintf("%s/%d?create", asm.siteURLFn(), bookmark.ID)
+	activity["id"] = fmt.Sprintf("%s/%d?create", asm.settings().SiteURL, bookmark.ID)
 	return json.Marshal(activity)
 }
 
@@ -236,7 +236,7 @@ func (asm *Assembler) UpdateNote(bookmark types.Bookmark) (json.RawMessage, erro
 		return nil, err
 	}
 	activity["type"] = "Update"
-	activity["id"] = fmt.Sprintf("%s/%d?update", asm.siteURLFn(), bookmark.ID)
+	activity["id"] = fmt.Sprintf("%s/%d?update", asm.settings().SiteURL, bookmark.ID)
 	activity["object"].(apports.Dict)["updated"] = time.Now().UTC().Format(time.RFC3339)
 	return json.Marshal(activity)
 }
@@ -247,10 +247,10 @@ func (asm *Assembler) UpdateNoteWithLikes(bookmark types.Bookmark, likeCounter i
 		return nil, err
 	}
 	activity["type"] = "Update"
-	activity["id"] = fmt.Sprintf("%s/%d?update", asm.siteURLFn(), bookmark.ID)
+	activity["id"] = fmt.Sprintf("%s/%d?update", asm.settings().SiteURL, bookmark.ID)
 	activity["object"].(apports.Dict)["updated"] = time.Now().UTC().Format(time.RFC3339)
 
-	likeCollectionID := fmt.Sprintf("%s/%d?likes", asm.siteURLFn(), bookmark.ID)
+	likeCollectionID := fmt.Sprintf("%s/%d?likes", asm.settings().SiteURL, bookmark.ID)
 	activity["object"].(apports.Dict)["likes"] = apports.Collection{
 		ID:         &likeCollectionID,
 		Type:       "Collection",

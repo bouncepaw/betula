@@ -17,27 +17,28 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/charset"
 
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	wwwports "git.sr.ht/~bouncepaw/betula/ports/www"
 )
 
 type WWW struct {
-	readLimit   int64
-	userAgentFn func() string
+	readLimit int64
+	settings  func() settingsports.Snapshot
 }
 
 var _ wwwports.WorldWideWeb = &WWW{}
 
-func New(userAgentFn func() string) *WWW {
+func New(settings func() settingsports.Snapshot) *WWW {
 	return &WWW{
-		readLimit:   20000,
-		userAgentFn: userAgentFn,
+		readLimit: 20000,
+		settings:  settings,
 	}
 }
 
-func NewWithLimit(userAgentFn func() string, limit int64) *WWW {
+func NewWithLimit(settings func() settingsports.Snapshot, limit int64) *WWW {
 	return &WWW{
-		readLimit:   limit,
-		userAgentFn: userAgentFn,
+		readLimit: limit,
+		settings:  settings,
 	}
 }
 
@@ -51,7 +52,7 @@ func (www *WWW) fetch(addr string) (r io.Reader, closeBody func(), err error) {
 		return nil, nil, err
 	}
 
-	req.Header.Set("User-Agent", www.userAgentFn())
+	req.Header.Set("User-Agent", www.settings().UserAgent)
 	resp, err := client.Do(req) //nolint:bodyclose // resp.Body is closed with closeBody func.
 	if err != nil {
 		if err.(*url.Error).Timeout() {

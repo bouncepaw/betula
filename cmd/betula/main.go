@@ -19,7 +19,6 @@ import (
 	webfingergw "git.sr.ht/~bouncepaw/betula/gateways/webfinger"
 	wwwgw "git.sr.ht/~bouncepaw/betula/gateways/www"
 	"git.sr.ht/~bouncepaw/betula/jobs"
-	"git.sr.ht/~bouncepaw/betula/settings"
 	apsvc "git.sr.ht/~bouncepaw/betula/svc/activitypub"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/assembly"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
@@ -34,6 +33,7 @@ import (
 	remotebookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/remotebookmarks"
 	searchsvc "git.sr.ht/~bouncepaw/betula/svc/searching"
 	settingssvc "git.sr.ht/~bouncepaw/betula/svc/settings"
+	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 	"git.sr.ht/~bouncepaw/betula/web"
 	_ "git.sr.ht/~bouncepaw/betula/web" // For init()
 )
@@ -79,7 +79,9 @@ func main() {
 	db.Initialize(filename)
 	defer db.Finalize()
 
-	svcAuth := authsvc.New(db.NewCredentialsRepo(), db.NewSessionsRepo(), settings.Index)
+	svcSettings := settingssvc.New(db.NewSettingsRepo(), db.NewLocalBookmarksRepo(), "v1.9.1")
+	settingshim.Use(svcSettings.Current)
+	svcAuth := authsvc.New(db.NewCredentialsRepo(), db.NewSessionsRepo(), svcSettings.Reload)
 
 	if resetPassword {
 		if err := svcAuth.ResetPassword(context.Background()); err != nil {
@@ -91,17 +93,23 @@ func main() {
 
 	fmt.Println("Hello Betula!")
 
-	settings.Index()
-	// If the user provided a non-zero port, use it. Write it to the DB. It will be picked up later by settings.Index(). If they did not provide such a port, whatever, settings.Index() will figure something out 🙏
+	if err := svcSettings.Reload(context.Background()); err != nil {
+		slog.Error("Failed to read settings", "err", err)
+		os.Exit(1)
+	}
+	// If the user provided a non-zero port, use it. Write it to the DB. It will be picked up later by svcSettings.Reload(). If they did not provide such a port, whatever, svcSettings.Reload() will figure something out 🙏
 	if port > 0 {
-		settings.WritePort(port)
+		if err := svcSettings.SetPort(context.Background(), port); err != nil {
+			slog.Error("Failed to write port", "err", err)
+			os.Exit(1)
+		}
 	}
 	signing.EnsureKeysFromDatabase()
 	go jobs.ListenAndWhisper()
-	web.StartServer(newController(svcAuth))
+	web.StartServer(newController(svcSettings, svcAuth))
 }
 
-func newController(svcAuth *authsvc.Service) web.Controller {
+func newController(svcSettings *settingssvc.Service, svcAuth *authsvc.Service) web.Controller {
 	var (
 		repoLike           = db.NewLikeRepo()
 		repoLikeCollection = db.NewLikeCollectionRepo()
@@ -111,20 +119,18 @@ func newController(svcAuth *authsvc.Service) web.Controller {
 		repoRemoteBookmark = db.NewRemoteBookmarkRepo()
 		repoArchives       = db.NewArchivesRepo()
 		repoRemarks        = db.NewRemarksRepo()
-		repoSettings       = &db.SettingsRepo{}
 		repoTags           = db.NewTagsRepo()
 		repoSearch         = db.NewSearchRepo()
 
 		obeliskFetcher = archivingsvc.NewObeliskFetcher()
-		activityPub    = apgw.NewActivityPub(repoActor, repoRemoteBookmark)
-		www            = wwwgw.New(settings.UserAgent)
+		activityPub    = apgw.NewActivityPub(repoActor, repoRemoteBookmark, svcSettings.Current)
+		www            = wwwgw.New(svcSettings.Current)
 		htmlSanitizer  = wwwgw.NewSanitizer()
-		webfinger      = webfingergw.New()
-		asm            = assembly.New(settings.SiteURL, settings.AdminUsername)
-		guesser        = parsing.NewGuesser(settings.SiteURL)
+		webfinger      = webfingergw.New(svcSettings.Current)
+		asm            = assembly.New(svcSettings.Current)
+		guesser        = parsing.NewGuesser(svcSettings.Current)
 
 		// One day, all shall be in services!
-		svcSettings  = settingssvc.New(repoSettings, "v1.9.1", settings.SiteDomain)
 		svcNotif     = notifsvc.New(repoNotif)
 		svcArchiving = archivingsvc.New(obeliskFetcher, repoArchives)
 		svcLiking    = likingsvc.New(
@@ -141,21 +147,19 @@ func newController(svcAuth *authsvc.Service) web.Controller {
 			repoActor,
 			asm,
 			repoNotif,
-			settings.FederationEnabled,
+			svcSettings.Current,
 		)
 		svcRemoteBookmarks = remotebookmarkssvc.New(
 			htmlSanitizer,
 			repoLocalBookmark,
 			repoRemoteBookmark,
 			activityPub,
-			settings.SiteURL,
-			settings.AdminUsername,
-			settings.SiteDomain,
+			svcSettings.Current,
 		)
-		svcFeeds     = feedssvc.New(repoLocalBookmark)
+		svcFeeds     = feedssvc.New(repoLocalBookmark, svcSettings.Current)
 		svcSearching = searchsvc.New(repoSearch)
 		svcHelping   = helpingsvc.New()
-		svcImEx      = imexsvc.New(repoLocalBookmark, www, settings.SiteName)
+		svcImEx      = imexsvc.New(repoLocalBookmark, www, svcSettings.Current)
 		svcFollow    = apsvc.NewFollowService(repoActor, www, activityPub, webfinger, asm)
 	)
 

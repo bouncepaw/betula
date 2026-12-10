@@ -24,7 +24,7 @@ import (
 	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	"git.sr.ht/~bouncepaw/betula/jobs/jobtype"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
-	"git.sr.ht/~bouncepaw/betula/settings"
+	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -94,7 +94,7 @@ func SendActivityToInbox(activity []byte, inbox string) error {
 		return err
 	}
 
-	rq.Header.Set("User-Agent", settings.UserAgent())
+	rq.Header.Set("User-Agent", settingshim.UserAgent())
 	rq.Header.Set("Content-Type", types.ActivityType)
 	signing.SignRequest(rq, activity)
 

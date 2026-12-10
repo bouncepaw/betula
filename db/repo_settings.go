@@ -22,6 +22,10 @@ type SettingsRepo struct {
 
 var _ settingsports.Repository = (*SettingsRepo)(nil)
 
+func NewSettingsRepo() *SettingsRepo {
+	return &SettingsRepo{}
+}
+
 func (repo *SettingsRepo) GetLoggingSettings(ctx context.Context) (settingsports.LoggingSettings, error) {
 	var data []byte
 	err := db.QueryRowContext(ctx, `

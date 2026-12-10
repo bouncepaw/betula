@@ -17,7 +17,7 @@ import (
 func TestFiveLastDays(t *testing.T) {
 	db.InitInMemoryDB()
 	db.MoreTestingBookmarks()
-	svc := New(db.NewLocalBookmarksRepo())
+	svc := New(db.NewLocalBookmarksRepo(), nil)
 	days, dayStamps, dayBookmarks, err := svc.fiveLastDays(
 		time.Date(2023, 3, 21, 0, 0, 0, 0, time.UTC))
 	be.Err(t, err, nil)

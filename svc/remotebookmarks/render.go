@@ -25,7 +25,8 @@ import (
 )
 
 func (r *Service) ourID() string {
-	return r.siteURLFn() + "/@" + r.adminUsernameFn()
+	settings := r.settings()
+	return settings.SiteURL + "/@" + settings.AdminUsername
 }
 
 func (r *Service) renderRemoteDescription(
@@ -114,6 +115,7 @@ func (r *Service) authorsFor(
 	rbs []types.RemoteBookmark,
 ) map[string]apports.Actor {
 	authors := map[string]apports.Actor{}
+	settings := r.settings()
 
 	for _, rb := range rbs {
 		if _, ok := authors[rb.ActorID]; ok {
@@ -123,8 +125,8 @@ func (r *Service) authorsFor(
 		if rb.ActorID == r.ourID() {
 			authors[rb.ActorID] = ownActor{
 				id:       rb.ActorID,
-				username: r.adminUsernameFn(),
-				domain:   r.siteDomainFn(),
+				username: settings.AdminUsername,
+				domain:   settings.SiteDomain,
 			}
 			continue
 		}
@@ -159,8 +161,9 @@ func (r *Service) fillLocalRemark(
 	}
 	render.Title = localBookmark.Title
 	render.URL = localBookmark.URL
-	render.OriginalAuthorDisplayedName = r.adminUsernameFn()
-	render.OriginalAuthorAcct = fmt.Sprintf("@%s@%s", r.adminUsernameFn(), r.siteDomainFn())
+	settings := r.settings()
+	render.OriginalAuthorDisplayedName = settings.AdminUsername
+	render.OriginalAuthorAcct = fmt.Sprintf("@%s@%s", settings.AdminUsername, settings.SiteDomain)
 	render.OriginalWebURL = fmt.Sprintf("/%d", localID)
 	render.Description = r.renderRemoteDescription(
 		bxstr.NullStringFromString(localBookmark.Description),

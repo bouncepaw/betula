@@ -17,18 +17,19 @@ import (
 
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
 type NoteParser struct {
-	siteURLFn func() string
+	settings func() settingsports.Snapshot
 }
 
 var _ apports.NoteParser = (*NoteParser)(nil)
 
-func NewNoteParser(siteURLFn func() string) *NoteParser {
+func NewNoteParser(settings func() settingsports.Snapshot) *NoteParser {
 	return &NoteParser{
-		siteURLFn: siteURLFn,
+		settings: settings,
 	}
 }
 
@@ -122,8 +123,9 @@ func (p *NoteParser) BookmarkFromNote(object apports.Dict) (note *types.RemoteBo
 	if !bookmark.IsRegularBookmark() && !bookmark.IsRemark() {
 		return nil, ErrNotBookmark
 	}
-	if bookmark.RemarkedID.Valid && strings.HasPrefix(bookmark.RemarkedID.String, p.siteURLFn()) {
-		s := strings.TrimPrefix(bookmark.RemarkedID.String, p.siteURLFn()+"/")
+	siteURL := p.settings().SiteURL
+	if bookmark.RemarkedID.Valid && strings.HasPrefix(bookmark.RemarkedID.String, siteURL) {
+		s := strings.TrimPrefix(bookmark.RemarkedID.String, siteURL+"/")
 		_, err = strconv.Atoi(s)
 		if err != nil {
 			return nil, err

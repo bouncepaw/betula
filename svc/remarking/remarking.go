@@ -9,6 +9,7 @@ import (
 	notifports "git.sr.ht/~bouncepaw/betula/ports/notif"
 	remarkingports "git.sr.ht/~bouncepaw/betula/ports/remarking"
 	remotebookmarksports "git.sr.ht/~bouncepaw/betula/ports/remotebookmarks"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 )
 
 type Service struct {
@@ -18,8 +19,7 @@ type Service struct {
 	actorRepo           apports.ActorRepository
 	assembly            apports.Assembly
 	notifRepo           notifports.Repository
-
-	federationEnabledFn func() bool
+	settings            func() settingsports.Snapshot
 }
 
 var _ remarkingports.Service = &Service{}
@@ -31,7 +31,7 @@ func New(
 	actorRepo apports.ActorRepository,
 	assembly apports.Assembly,
 	notifRepo notifports.Repository,
-	federationEnabledFn func() bool,
+	settings func() settingsports.Snapshot,
 ) *Service {
 	return &Service{
 		activityPub:         activityPub,
@@ -40,6 +40,6 @@ func New(
 		actorRepo:           actorRepo,
 		assembly:            assembly,
 		notifRepo:           notifRepo,
-		federationEnabledFn: federationEnabledFn,
+		settings:            settings,
 	}
 }

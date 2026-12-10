@@ -14,23 +14,25 @@ import (
 	"net/http"
 	"time"
 
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	webfingerports "git.sr.ht/~bouncepaw/betula/ports/webfinger"
-	"git.sr.ht/~bouncepaw/betula/settings"
 )
 
 // https://docs.joinmastodon.org/spec/webfinger/
 
 type WebFinger struct {
-	client *http.Client
+	client   *http.Client
+	settings func() settingsports.Snapshot
 }
 
 var _ webfingerports.WebFinger = &WebFinger{}
 
-func New() *WebFinger {
+func New(settings func() settingsports.Snapshot) *WebFinger {
 	return &WebFinger{
 		client: &http.Client{
 			Timeout: 2 * time.Second,
 		},
+		settings: settings,
 	}
 }
 
@@ -41,7 +43,7 @@ func (wf *WebFinger) DereferenceAcct(acct webfingerports.Acct) (id string, err e
 		return "", fmt.Errorf("failed to construct WebFinger request for %s: %w", acct, err)
 	}
 
-	req.Header.Set("User-Agent", settings.UserAgent())
+	req.Header.Set("User-Agent", wf.settings().UserAgent)
 	resp, err := wf.client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to request WebFinger for %s: %w", acct, err)

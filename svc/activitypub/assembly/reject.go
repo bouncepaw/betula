@@ -18,7 +18,7 @@ func (asm *Assembler) NewReject(rejectedActivity apports.Dict) (json.RawMessage,
 	delete(rejectedActivity, "@context")
 	activity := apports.Dict{
 		"@context": atContext,
-		"id":       fmt.Sprintf("%s/temp/%s", asm.siteURLFn(), bxstr.RandomWhatever()),
+		"id":       fmt.Sprintf("%s/temp/%s", asm.settings().SiteURL, bxstr.RandomWhatever()),
 		"type":     "Reject",
 		"actor":    asm.actor(),
 		"object":   rejectedActivity,

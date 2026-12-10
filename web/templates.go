@@ -26,7 +26,7 @@ import (
 
 	"git.sr.ht/~bouncepaw/betula/pkg/myco"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
-	"git.sr.ht/~bouncepaw/betula/settings"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	notiftypes "git.sr.ht/~bouncepaw/betula/svc/notif"
 	remotebookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/remotebookmarks"
 	"git.sr.ht/~bouncepaw/betula/types"
@@ -57,14 +57,13 @@ func templateFrom(funcMap template.FuncMap, filenames ...string) *template.Templ
 func templateExec(w http.ResponseWriter, rq *http.Request, temp *template.Template, data viewData) {
 	common := dataCommon{
 		authorized: request{rq}.Authorized(),
-		siteTitle:  settings.SiteTitle(),
-		siteName:   settings.SiteName(),
+		settings:   ctrl.SvcSettings.Current(),
 		endpoint:   rq.URL.Path,
 	}
 
-	if settings.FederationEnabled() && common.authorized {
+	if common.settings.FederationEnabled && common.authorized {
 		var givenHost = rq.Host
-		var expectedHost = settings.SiteDomain()
+		var expectedHost = common.settings.SiteDomain
 
 		if expectedHost != givenHost {
 			var notif = SystemNotification{
@@ -77,12 +76,12 @@ func templateExec(w http.ResponseWriter, rq *http.Request, temp *template.Templa
 			common.SystemNotifications = append(common.SystemNotifications, notif)
 		}
 
-		if strings.HasPrefix(settings.SiteURL(), "http://") {
+		if strings.HasPrefix(common.settings.SiteURL, "http://") {
 			var notif = SystemNotification{
 				Category: NotificationWrongProtocol,
 				Body: template.HTML(fmt.Sprintf(
 					`<b>[BET-114]</b> Configured to use the address “%s”, which uses HTTP. Federation will not work. Check <a href="/settings">Settings</a>. See <a href="/help/en/errors#BET_114">Help</a>.`,
-					settings.SiteURL())),
+					common.settings.SiteURL)),
 			}
 			common.SystemNotifications = append(common.SystemNotifications, notif)
 		}
@@ -214,8 +213,7 @@ type SystemNotification struct {
 // Do not bother to fill it.
 type dataCommon struct {
 	authorized  bool
-	siteTitle   template.HTML
-	siteName    string
+	settings    settingsports.Snapshot
 	head        template.HTML
 	searchQuery string
 	endpoint    string
@@ -252,11 +250,11 @@ func (c *dataCommon) SearchQuery() string {
 }
 
 func (c *dataCommon) SiteTitleHTML() template.HTML {
-	return c.siteTitle
+	return c.settings.SiteTitle
 }
 
 func (c *dataCommon) SiteName() string {
-	return c.siteName
+	return c.settings.SiteName
 }
 
 func (c *dataCommon) Authorized() bool {
@@ -276,24 +274,23 @@ func (c *dataCommon) MultiplePages() bool {
 }
 
 func (c *dataCommon) FederationEnabled() bool {
-	return settings.FederationEnabled()
+	return c.settings.FederationEnabled
 }
 
 func (c *dataCommon) AdminUsername() string {
-	return settings.AdminUsername()
+	return c.settings.AdminUsername
 }
 
-func (c *dataCommon) PublicCustomJS() string { return settings.PublicCustomJS() }
+func (c *dataCommon) PublicCustomJS() string { return c.settings.PublicCustomJS }
 
-func (c *dataCommon) PrivateCustomJS() string { return settings.PrivateCustomJS() }
+func (c *dataCommon) PrivateCustomJS() string { return c.settings.PrivateCustomJS }
 
 func (c *dataCommon) Fill(C dataCommon) {
 	if c == nil {
 		panic("common data is nil! Initialize it at templateExec invocation.")
 	}
-	c.siteTitle = C.siteTitle
 	c.authorized = C.authorized
-	c.siteName = C.siteName
+	c.settings = C.settings
 	c.endpoint = C.endpoint
 	c.SystemNotifications = append(c.SystemNotifications, C.SystemNotifications...)
 }

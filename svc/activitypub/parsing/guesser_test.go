@@ -15,12 +15,15 @@ import (
 	"github.com/nalgeon/be"
 
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 )
 
 //go:embed testdata/*
 var fs embed.FS
 
-var testGuesser = NewGuesser(func() string { return "TEST" })
+var testGuesser = NewGuesser(func() settingsports.Snapshot {
+	return settingsports.Snapshot{SiteURL: "TEST"}
+})
 
 const json1 = `
 {

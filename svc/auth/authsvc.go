@@ -27,7 +27,7 @@ import (
 type Service struct {
 	creds                authports.CredentialsRepository
 	sessions             authports.SessionsRepository
-	onCredentialsChanged func()
+	onCredentialsChanged func(context.Context) error
 	ready                atomic.Bool
 	registerMu           sync.Mutex
 }
@@ -37,10 +37,10 @@ var _ authports.Service = (*Service)(nil)
 func New(
 	creds authports.CredentialsRepository,
 	sessions authports.SessionsRepository,
-	onCredentialsChanged func(),
+	onCredentialsChanged func(context.Context) error,
 ) *Service {
 	if onCredentialsChanged == nil {
-		onCredentialsChanged = func() {}
+		onCredentialsChanged = func(context.Context) error { return nil }
 	}
 	return &Service{
 		creds:                creds,
@@ -85,7 +85,9 @@ func (svc *Service) Register(ctx context.Context, name, pass string) error {
 	}
 	slog.Info("Set new credentials")
 	svc.ready.Store(true)
-	svc.onCredentialsChanged()
+	if err := svc.onCredentialsChanged(ctx); err != nil {
+		return fmt.Errorf("failed to apply new credentials: %w", err)
+	}
 	return nil
 }
 

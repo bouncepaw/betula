@@ -17,8 +17,8 @@ import (
 
 	"git.sr.ht/~bouncepaw/betula/db"
 	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
-	"git.sr.ht/~bouncepaw/betula/settings"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
+	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 )
 
 var client = http.Client{
@@ -27,7 +27,7 @@ var client = http.Client{
 
 var (
 	actorRepo  = db.NewActorRepo()
-	noteParser = parsing.NewNoteParser(settings.SiteURL)
+	noteParser = parsing.NewNoteParser(settingshim.Current)
 )
 
 func PostSignedDocumentToAddress(doc []byte, contentType string, accept string, addr string) ([]byte, int, error) {
@@ -38,7 +38,7 @@ func PostSignedDocumentToAddress(doc []byte, contentType string, accept string, 
 		return nil, 0, err
 	}
 
-	rq.Header.Set("User-Agent", settings.UserAgent())
+	rq.Header.Set("User-Agent", settingshim.UserAgent())
 	rq.Header.Set("Content-Type", contentType)
 	rq.Header.Set("Accept", accept)
 	signing.SignRequest(rq, doc)
@@ -70,5 +70,5 @@ func PostSignedDocumentToAddress(doc []byte, contentType string, accept string, 
 }
 
 func OurID() string {
-	return settings.SiteURL() + "/@" + settings.AdminUsername()
+	return settingshim.SiteURL() + "/@" + settingshim.AdminUsername()
 }

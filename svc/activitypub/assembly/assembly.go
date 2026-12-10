@@ -10,31 +10,31 @@ package assembly
 
 import (
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 )
 
 const atContext = "https://www.w3.org/ns/activitystreams"
 const publicAudience = "https://www.w3.org/ns/activitystreams#Public"
 
 type Assembler struct {
-	siteURLFn       func() string
-	adminUsernameFn func() string
+	settings func() settingsports.Snapshot
 }
 
 var _ apports.Assembly = (*Assembler)(nil)
 
-func New(siteURLFn, adminUsernameFn func() string) *Assembler {
+func New(settings func() settingsports.Snapshot) *Assembler {
 	return &Assembler{
-		siteURLFn:       siteURLFn,
-		adminUsernameFn: adminUsernameFn,
+		settings: settings,
 	}
 }
 
 // actor is the actor to use for outgoing activities. It is derived from the
 // current settings on every call, so settings changes take effect at once.
 func (asm *Assembler) actor() string {
-	username := asm.adminUsernameFn()
+	settings := asm.settings()
+	username := settings.AdminUsername
 	if username == "" {
 		username = "betula"
 	}
-	return asm.siteURLFn() + "/@" + username
+	return settings.SiteURL + "/@" + username
 }

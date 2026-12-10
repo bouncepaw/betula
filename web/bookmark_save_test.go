@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"git.sr.ht/~bouncepaw/betula/db"
+	settingssvc "git.sr.ht/~bouncepaw/betula/svc/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 	"github.com/nalgeon/be"
 )
@@ -44,6 +45,7 @@ func TestPostSaveBookmarkStripsPlaceholderDescription(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			db.InitInMemoryDB()
+			ctrl.SvcSettings = settingssvc.New(db.NewSettingsRepo(), db.NewLocalBookmarksRepo(), "test")
 
 			form := url.Values{}
 			form.Set("url", "https://example.com")

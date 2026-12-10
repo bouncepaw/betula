@@ -18,8 +18,8 @@ import (
 	"git.sr.ht/~bouncepaw/betula/jobs/jobtype"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
-	"git.sr.ht/~bouncepaw/betula/settings"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/assembly"
+	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 	notiftypes "git.sr.ht/~bouncepaw/betula/types/notif"
 )
 
@@ -28,7 +28,7 @@ var (
 	repoNotif                           = db.New()
 	repoLocalBookmarks                  = db.NewLocalBookmarksRepo()
 	repoActor                           = db.NewActorRepo()
-	asm                apports.Assembly = assembly.New(settings.SiteURL, settings.AdminUsername)
+	asm                apports.Assembly = assembly.New(settingshim.Current)
 )
 
 func callForJSON[T any](jobcat jobtype.JobCategory, next func(T)) func(jobtype.Job) {

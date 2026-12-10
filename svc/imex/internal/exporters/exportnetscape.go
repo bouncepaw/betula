@@ -11,16 +11,17 @@ import (
 	"time"
 
 	"git.sr.ht/~bouncepaw/betula/pkg/imex/netscape"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
 type NetscapeExporter struct {
-	siteNameFn func() string
+	settings func() settingsports.Snapshot
 }
 
-func NewNetscapeExporter(siteNameFn func() string) *NetscapeExporter {
+func NewNetscapeExporter(settings func() settingsports.Snapshot) *NetscapeExporter {
 	return &NetscapeExporter{
-		siteNameFn: siteNameFn,
+		settings: settings,
 	}
 }
 
@@ -49,7 +50,7 @@ func (n NetscapeExporter) Export(bookmarks iter.Seq[types.Bookmark], w io.Writer
 	}
 
 	rootFolder := &netscape.Folder{
-		Title:    fmt.Sprintf("%s — %s", n.siteNameFn(), now.Format(types.TimeLayout)),
+		Title:    fmt.Sprintf("%s — %s", n.settings().SiteName, now.Format(types.TimeLayout)),
 		Added:    now.UTC(),
 		Modified: now.UTC(),
 		Items:    []netscape.Item{publicFolder},

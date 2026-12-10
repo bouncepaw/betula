@@ -11,6 +11,7 @@ import (
 
 	imexports "git.sr.ht/~bouncepaw/betula/ports/imex"
 	likingports "git.sr.ht/~bouncepaw/betula/ports/liking"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	wwwports "git.sr.ht/~bouncepaw/betula/ports/www"
 	"git.sr.ht/~bouncepaw/betula/svc/imex/internal/exporters"
 	"git.sr.ht/~bouncepaw/betula/svc/imex/internal/importers"
@@ -38,7 +39,7 @@ var _ imexports.Service = &Service{}
 func New(
 	bmRepo likingports.LocalBookmarkRepository,
 	www wwwports.WorldWideWeb,
-	siteNameFn func() string,
+	settings func() settingsports.Snapshot,
 ) *Service {
 	return &Service{
 		bmRepo: bmRepo,
@@ -50,7 +51,7 @@ func New(
 			importers.NewPlainImporter(10, www), // Fallback format, always matches.
 		},
 		exporters: map[imexports.ExportFormat]exporter{
-			imexports.ExportFormatNetscape: exporters.NewNetscapeExporter(siteNameFn),
+			imexports.ExportFormatNetscape: exporters.NewNetscapeExporter(settings),
 			imexports.ExportFormatPinboard: exporters.NewPinboardExporter(),
 			imexports.ExportFormatRaindrop: exporters.NewRaindropExporter(),
 		},

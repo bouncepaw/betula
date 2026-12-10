@@ -17,7 +17,7 @@ import (
 
 func (svc *Service) BroadcastCreateRemark(ctx context.Context, bookmark types.Bookmark) error {
 	switch {
-	case !svc.federationEnabledFn():
+	case !svc.settings().FederationEnabled:
 		return nil
 	case bookmark.Visibility != types.Public:
 		return nil

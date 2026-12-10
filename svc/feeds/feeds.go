@@ -20,25 +20,28 @@ import (
 	"git.sr.ht/~bouncepaw/betula/pkg/rss"
 	feedsports "git.sr.ht/~bouncepaw/betula/ports/feeds"
 	likingports "git.sr.ht/~bouncepaw/betula/ports/liking"
-	"git.sr.ht/~bouncepaw/betula/settings"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
 type Service struct {
-	bmRepo likingports.LocalBookmarkRepository
+	bmRepo   likingports.LocalBookmarkRepository
+	settings func() settingsports.Snapshot
 }
 
 var _ feedsports.Service = &Service{}
 
-func New(bmRepo likingports.LocalBookmarkRepository) *Service {
+func New(bmRepo likingports.LocalBookmarkRepository, settings func() settingsports.Snapshot) *Service {
 	return &Service{
-		bmRepo: bmRepo,
+		bmRepo:   bmRepo,
+		settings: settings,
 	}
 }
 
 func (svc *Service) DigestFeed() (*rss.Feed, error) {
 	slog.Info("Generating a digest feed")
-	author := settings.AdminUsername()
+	settings := svc.settings()
+	author := settings.AdminUsername
 
 	now := time.Now()
 	days, dayStamps, dayBookmarks, err := svc.fiveLastDays(now)
@@ -47,8 +50,8 @@ func (svc *Service) DigestFeed() (*rss.Feed, error) {
 	}
 
 	feed := rss.Feed{
-		Title:       fmt.Sprintf("%s daily digest", settings.SiteName()),
-		Link:        settings.SiteURL(),
+		Title:       fmt.Sprintf("%s daily digest", settings.SiteName),
+		Link:        settings.SiteURL,
 		Description: "Every day, a list of all bookmarks published that day is sent.",
 		PubDate:     now.Format(rssTimeFormat),
 		Items:       []*rss.Item{},
@@ -59,8 +62,8 @@ func (svc *Service) DigestFeed() (*rss.Feed, error) {
 			continue
 		}
 		var entry = &rss.Item{
-			Title:  fmt.Sprintf("%s %s", settings.SiteName(), dayStamps[i]),
-			Link:   fmt.Sprintf("%s/day/%s", settings.SiteURL(), dayStamps[i]),
+			Title:  fmt.Sprintf("%s %s", settings.SiteName, dayStamps[i]),
+			Link:   fmt.Sprintf("%s/day/%s", settings.SiteURL, dayStamps[i]),
 			Author: author,
 			Description: rss.CData{
 				Data: descriptionFromBookmarks(bookmarks),
@@ -75,7 +78,8 @@ func (svc *Service) DigestFeed() (*rss.Feed, error) {
 
 func (svc *Service) BookmarksFeed() (*rss.Feed, error) {
 	slog.Info("Generating a bookmarks feed")
-	author := settings.AdminUsername()
+	settings := svc.settings()
+	author := settings.AdminUsername
 
 	now := time.Now().AddDate(0, 0, 1)
 	_, _, dayBookmarks, err := svc.fiveLastDays(now)
@@ -84,8 +88,8 @@ func (svc *Service) BookmarksFeed() (*rss.Feed, error) {
 	}
 
 	feed := rss.Feed{
-		Title:       fmt.Sprintf("%s bookmarks", settings.SiteName()),
-		Link:        settings.SiteURL(),
+		Title:       fmt.Sprintf("%s bookmarks", settings.SiteName),
+		Link:        settings.SiteURL,
 		Description: "All public bookmarks are sent to this feed.",
 		PubDate:     now.Format(rssTimeFormat),
 		Items:       []*rss.Item{},

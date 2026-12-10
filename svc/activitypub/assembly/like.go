@@ -17,7 +17,7 @@ func (asm *Assembler) NewLike(likedObjectID, recipientID string) (json.RawMessag
 	encID := base64.URLEncoding.EncodeToString([]byte(likedObjectID))
 	activity := apports.Dict{
 		"@context": atContext,
-		"id":       path.Join(asm.siteURLFn(), "likes", encID),
+		"id":       path.Join(asm.settings().SiteURL, "likes", encID),
 		"type":     "Like",
 		"actor":    asm.actor(),
 		"object":   likedObjectID,
@@ -30,13 +30,13 @@ func (asm *Assembler) NewUndoLike(likedObjectID, recipientID string) (json.RawMe
 	encID := base64.URLEncoding.EncodeToString([]byte(likedObjectID))
 	activity := apports.Dict{
 		"@context": atContext,
-		"id":       path.Join(asm.siteURLFn(), "temp", bxstr.RandomWhatever()),
+		"id":       path.Join(asm.settings().SiteURL, "temp", bxstr.RandomWhatever()),
 		"type":     "Undo",
 		"actor":    asm.actor(),
 		"to":       recipientID,
 		"object": apports.Dict{
 			"actor":  asm.actor(),
-			"id":     path.Join(asm.siteURLFn(), "likes", encID),
+			"id":     path.Join(asm.settings().SiteURL, "likes", encID),
 			"object": likedObjectID,
 			"to":     recipientID,
 			"type":   "Like",

@@ -13,10 +13,13 @@ import (
 	"github.com/nalgeon/be"
 	"golang.org/x/net/html"
 
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	wwwports "git.sr.ht/~bouncepaw/betula/ports/www"
 )
 
-func testUserAgent() string { return "Betula-test" }
+func testSettings() settingsports.Snapshot {
+	return settingsports.Snapshot{UserAgent: "Betula-test"}
+}
 
 func TestFindTitle(t *testing.T) {
 	t.Parallel()
@@ -26,7 +29,7 @@ func TestFindTitle(t *testing.T) {
 		doc, err := html.Parse(strings.NewReader(input))
 		be.Err(t, err, nil)
 
-		result := New(testUserAgent).findTitle(doc)
+		result := New(testSettings).findTitle(doc)
 		be.Equal(t, result, expected)
 	}
 
@@ -77,7 +80,7 @@ func TestRelAlternates(t *testing.T) {
 		}))
 		defer server.Close()
 
-		result, err := New(testUserAgent).RelAlternates(server.URL)
+		result, err := New(testSettings).RelAlternates(server.URL)
 		be.Err(t, err, nil)
 		be.Equal(t, result, expected)
 	}
@@ -141,7 +144,7 @@ func TestTitleOfPageWithSmallLimit(t *testing.T) {
 		w.Write([]byte(`<html><head><meta charset="utf-8"><title>Late Title</title></head><body></body></html>`))
 	}))
 	defer server.Close()
-	title, err := NewWithLimit(testUserAgent, 10).TitleOfPage(server.URL)
+	title, err := NewWithLimit(testSettings, 10).TitleOfPage(server.URL)
 	be.Err(t, err, nil)
 	be.Equal(t, title, "Late Title")
 }
@@ -152,7 +155,7 @@ func TestTitleOfPageWithDefaultLimit(t *testing.T) {
 		w.Write([]byte(`<html><head><meta charset="utf-8"><title>Late Title</title></head><body></body></html>`))
 	}))
 	defer server.Close()
-	title, err := New(testUserAgent).TitleOfPage(server.URL)
+	title, err := New(testSettings).TitleOfPage(server.URL)
 	be.Err(t, err, nil)
 	be.Equal(t, title, "Late Title")
 }

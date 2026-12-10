@@ -25,13 +25,15 @@ import (
 	"git.sr.ht/~bouncepaw/betula/fediverse"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	remotebookmarksports "git.sr.ht/~bouncepaw/betula/ports/remotebookmarks"
-	"git.sr.ht/~bouncepaw/betula/settings"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
+	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
-var actorRepo = db.NewActorRepo()
-var noteParser = parsing.NewNoteParser(settings.SiteURL)
+var (
+	actorRepo  = db.NewActorRepo()
+	noteParser = parsing.NewNoteParser(settingshim.Current)
+)
 
 type Request struct {
 	Version string `json:"version"`

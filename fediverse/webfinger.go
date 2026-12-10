@@ -14,7 +14,7 @@ import (
 	"net/http"
 
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
-	"git.sr.ht/~bouncepaw/betula/settings"
+	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 )
 
 // Deprecated: Use the new stuff.
@@ -37,7 +37,7 @@ func requestIdByWebFingerAcct(user, host string) (id string, err error) {
 		return "", err
 	}
 
-	req.Header.Set("User-Agent", settings.UserAgent())
+	req.Header.Set("User-Agent", settingshim.UserAgent())
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err

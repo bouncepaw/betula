@@ -22,8 +22,6 @@ import (
 	"strings"
 
 	"git.sr.ht/~bouncepaw/betula/types"
-
-	"git.sr.ht/~bouncepaw/betula/settings"
 )
 
 var serverRestartChannel = make(chan struct{})
@@ -52,7 +50,8 @@ func StartServer(c Controller) {
 }
 
 func listenAddr() string {
-	return fmt.Sprintf("%s:%d", settings.NetworkHost(), settings.NetworkPort())
+	settings := ctrl.SvcSettings.Current()
+	return fmt.Sprintf("%s:%d", settings.NetworkHost, settings.NetworkPort)
 }
 
 func restartServer() {
@@ -159,7 +158,7 @@ func adminOnly(next func(http.ResponseWriter, *http.Request)) func(http.Response
 
 func federatedOnly(next func(http.ResponseWriter, *http.Request)) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, rq *http.Request) {
-		federated := settings.FederationEnabled()
+		federated := ctrl.SvcSettings.Current().FederationEnabled
 		if !federated {
 			slog.Info("Attempt to access failed: Betula is not federated", "path", rq.URL.Path, "status", http.StatusUnauthorized)
 			handlerNotFederated(w, rq)

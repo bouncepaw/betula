@@ -24,7 +24,7 @@ import (
 	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
-	"git.sr.ht/~bouncepaw/betula/settings"
+	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
@@ -32,6 +32,8 @@ import (
 type ActivityPub struct {
 	actorRepo          apports.ActorRepository
 	remoteBookmarkRepo apports.RemoteBookmarkRepository
+	noteParser         *parsing.NoteParser
+	settings           func() settingsports.Snapshot
 
 	logger     *slog.Logger
 	httpClient *http.Client
@@ -39,15 +41,16 @@ type ActivityPub struct {
 
 var _ apports.ActivityPub = &ActivityPub{}
 
-var noteParser = parsing.NewNoteParser(settings.SiteURL)
-
 func NewActivityPub(
 	actorRepo apports.ActorRepository,
 	remoteBookmarkRepo apports.RemoteBookmarkRepository,
+	settings func() settingsports.Snapshot,
 ) *ActivityPub {
 	return &ActivityPub{
 		actorRepo:          actorRepo,
 		remoteBookmarkRepo: remoteBookmarkRepo,
+		noteParser:         parsing.NewNoteParser(settings),
+		settings:           settings,
 
 		logger: slog.Default(),
 		httpClient: &http.Client{
@@ -116,9 +119,10 @@ func (ap *ActivityPub) KnowsRemoteBookmark(remoteBookmarkID string) (bool, error
 }
 
 func (ap *ActivityPub) LocalBookmarkIDFromActivityPubID(id string) (int, error) {
-	if !strings.HasPrefix(id, settings.SiteURL()) {
+	siteURL := ap.settings().SiteURL
+	if !strings.HasPrefix(id, siteURL) {
 		return 0, fmt.Errorf("url %s does not start with our address %s: %w",
-			id, settings.SiteURL(), apports.ErrNotLocal)
+			id, siteURL, apports.ErrNotLocal)
 	}
 
 	parts := strings.Split(id, "/")
@@ -191,7 +195,7 @@ func (ap *ActivityPub) Deref(ctx context.Context, id string) (apports.Dict, erro
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", settings.UserAgent())
+	req.Header.Set("User-Agent", ap.settings().UserAgent)
 	req.Header.Set("Accept", types.OtherActivityType)
 	req.Header.Add("Accept", types.ActivityType)
 
@@ -215,7 +219,7 @@ func (ap *ActivityPub) DerefRemoteBookmark(ctx context.Context, id string) (type
 		return types.RemoteBookmark{}, err
 	}
 
-	bookmark, err := noteParser.BookmarkFromNote(object)
+	bookmark, err := ap.noteParser.BookmarkFromNote(object)
 	if err != nil {
 		return types.RemoteBookmark{}, err
 	}

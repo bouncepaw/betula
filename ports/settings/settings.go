@@ -8,6 +8,9 @@ package settingsports
 import (
 	"context"
 	"database/sql"
+	"html/template"
+
+	"git.sr.ht/~bouncepaw/betula/types"
 )
 
 type (
@@ -30,12 +33,29 @@ type (
 		SetMetaEntryUint(ctx context.Context, key BetulaMetaKey, val uint) error
 		SetMetaEntryBool(ctx context.Context, key BetulaMetaKey, val bool) error
 	}
+	BookmarkCounter interface {
+		BookmarkCount(ctx context.Context, authorized bool) (uint, error)
+	}
 	Service interface {
+		Current() Snapshot
+		// Reload reads all settings from the db.
+		Reload(ctx context.Context) error
+		SaveSettings(ctx context.Context, settings types.Settings) error
+		SetPort(ctx context.Context, port uint) error
+
 		GetLoggingSettings(context.Context) (LoggingSettings, error)
 		SaveLoggingSettings(context.Context, LoggingSettings) error
 		ApplyLoggingSettings(context.Context) error
 	}
 )
+
+type Snapshot struct {
+	types.Settings
+	AdminUsername       string
+	SiteDomain          string
+	UserAgent           string
+	SiteDescriptionHTML template.HTML
+}
 
 type (
 	LoggingSettings struct {

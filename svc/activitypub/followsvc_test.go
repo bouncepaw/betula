@@ -15,8 +15,9 @@ import (
 	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	apgw "git.sr.ht/~bouncepaw/betula/gateways/activitypub"
 	webfingerports "git.sr.ht/~bouncepaw/betula/ports/webfinger"
-	"git.sr.ht/~bouncepaw/betula/settings"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/assembly"
+	settingssvc "git.sr.ht/~bouncepaw/betula/svc/settings"
+	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -30,9 +31,11 @@ func (f fakeWebFinger) DereferenceAcct(acct webfingerports.Acct) (string, error)
 
 func TestUnfollowRemovesFollowingOnSendError(t *testing.T) {
 	db.InitInMemoryDB()
-	settings.Index()
+	svcSettings := settingssvc.New(db.NewSettingsRepo(), db.NewLocalBookmarksRepo(), "test")
+	be.Err(t, svcSettings.Reload(t.Context()), nil)
+	settingshim.Use(svcSettings.Current)
 	signing.EnsureKeysFromDatabase()
-	asm := assembly.New(settings.SiteURL, settings.AdminUsername)
+	asm := assembly.New(settingshim.Current)
 
 	actor := types.Actor{
 		ID:                "https://betula.klava.wiki/@dan",
@@ -54,7 +57,7 @@ func TestUnfollowRemovesFollowingOnSendError(t *testing.T) {
 	webfinger := fakeWebFinger{ids: map[string]string{
 		"acct:dan@betula.klava.wiki": actor.ID,
 	}}
-	activityPub := apgw.NewActivityPub(repo, db.NewRemoteBookmarkRepo())
+	activityPub := apgw.NewActivityPub(repo, db.NewRemoteBookmarkRepo(), svcSettings.Current)
 	svc := NewFollowService(repo, nil, activityPub, webfinger, asm)
 	be.Err(t, svc.Unfollow(ctx, "@dan@betula.klava.wiki"), nil)
 

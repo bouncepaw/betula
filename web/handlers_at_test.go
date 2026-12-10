@@ -10,17 +10,18 @@ import (
 	"testing"
 
 	"git.sr.ht/~bouncepaw/betula/db"
-	"git.sr.ht/~bouncepaw/betula/settings"
 	authsvc "git.sr.ht/~bouncepaw/betula/svc/auth"
+	settingssvc "git.sr.ht/~bouncepaw/betula/svc/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 	"github.com/nalgeon/be"
 )
 
 func TestHandlerAtRedirectsOwnRemoteProfileToIndex(t *testing.T) {
 	db.InitInMemoryDB()
-	ctrl.SvcAuth = authsvc.New(db.NewCredentialsRepo(), db.NewSessionsRepo(), settings.Index)
+	ctrl.SvcSettings = settingssvc.New(db.NewSettingsRepo(), db.NewLocalBookmarksRepo(), "test")
+	ctrl.SvcAuth = authsvc.New(db.NewCredentialsRepo(), db.NewSessionsRepo(), ctrl.SvcSettings.Reload)
 	be.Err(t, ctrl.SvcAuth.Register(t.Context(), "bob", "password"), nil)
-	settings.SetSettings(types.Settings{SiteURL: "https://example.com"})
+	be.Err(t, ctrl.SvcSettings.SaveSettings(t.Context(), types.Settings{SiteURL: "https://example.com"}), nil)
 	r := httptest.NewRequest(http.MethodGet, "/@bob@example.com", nil)
 	w := httptest.NewRecorder()
 	handlerAt(w, r)
