@@ -16,7 +16,6 @@
 package web
 
 import (
-	"context"
 	"database/sql"
 	"embed"
 	"encoding/json"
@@ -38,6 +37,7 @@ import (
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	archivingports "git.sr.ht/~bouncepaw/betula/ports/archiving"
 	authports "git.sr.ht/~bouncepaw/betula/ports/auth"
+	bookmarksports "git.sr.ht/~bouncepaw/betula/ports/bookmarks"
 	feedsports "git.sr.ht/~bouncepaw/betula/ports/feeds"
 	helpingports "git.sr.ht/~bouncepaw/betula/ports/helping"
 	imexports "git.sr.ht/~bouncepaw/betula/ports/imex"
@@ -53,8 +53,6 @@ import (
 
 	"git.sr.ht/~bouncepaw/betula/db"
 	"git.sr.ht/~bouncepaw/betula/fediverse"
-	"git.sr.ht/~bouncepaw/betula/jobs"
-	"git.sr.ht/~bouncepaw/betula/jobs/jobtype"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -77,6 +75,7 @@ type Controller struct {
 	SvcSearching searchingports.Service
 	SvcHelping   helpingports.Service
 	SvcSettings  settingsports.Service
+	SvcBookmarks bookmarksports.Service
 	SvcImEx      imexports.Service
 	SvcFollow    apports.FollowService
 
@@ -839,33 +838,18 @@ func postDeleteBookmark(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	bookmark, err := ctrl.RepoLocalBookmarks.GetBookmarkByID(rq.Context(), id)
-	if err != nil {
+	err := ctrl.SvcBookmarks.Delete(rq.Context(), id)
+	if errors.Is(err, bookmarksports.ErrNotFound) {
 		slog.Info("Trying to delete a non-existent bookmark", "err", err)
 		handlerNotFound(w, rq)
 		return
 	}
-
-	if err := ctrl.RepoLocalBookmarks.DeleteBookmark(rq.Context(), id); err != nil {
+	if err != nil {
 		slog.Error("Failed to delete bookmark", "bookmarkID", id, "err", err)
 		http.Error(w, "Failed to delete bookmark", http.StatusInternalServerError)
 		return
 	}
 	http.Redirect(w, rq, "/", http.StatusSeeOther)
-
-	if ctrl.SvcSettings.Current().FederationEnabled {
-		go func(bookmark types.Bookmark) {
-			if bookmark.Visibility != types.Public {
-				return
-			}
-			data, err := ctrl.Assembly.DeleteNote(bookmark.ID)
-			if err != nil {
-				slog.Error("Failed to create Delete{Note} activity for bookmark", "bookmarkID", id, "err", err)
-				return
-			}
-			jobs.ScheduleDatum(jobtype.SendDeleteNote, data)
-		}(bookmark)
-	}
 }
 
 type dataSessions struct {
@@ -1149,7 +1133,7 @@ func postEditBookmarkTags(w http.ResponseWriter, rq *http.Request) {
 	} else {
 		bookmark.RemarkText = nil
 	}
-	if err := ctrl.RepoLocalBookmarks.EditBookmark(rq.Context(), bookmark); err != nil {
+	if err := ctrl.SvcBookmarks.Edit(rq.Context(), bookmark); err != nil {
 		slog.Error("Failed to edit remark", "bookmarkID", id, "err", err)
 		http.Error(w, "Failed to edit remark", http.StatusInternalServerError)
 		return
@@ -1157,29 +1141,6 @@ func postEditBookmarkTags(w http.ResponseWriter, rq *http.Request) {
 
 	next := rq.FormValue("next")
 	http.Redirect(w, rq, next, http.StatusSeeOther)
-
-	if ctrl.SvcSettings.Current().FederationEnabled {
-		// TODO: synchronous
-		go func(id int) {
-			// the handler never modifies the bookmark visibility, so we don't care about the past, so we only look at the current value
-			bookmark, err := ctrl.RepoLocalBookmarks.GetBookmarkByID(context.Background(), id)
-			if err != nil {
-				slog.Error("Failed to federate bookmark", "bookmarkID", id, "err", err)
-				return
-			}
-			if bookmark.Visibility != types.Public {
-				return
-			}
-
-			// The bookmark remains public
-			data, err := ctrl.Assembly.UpdateNote(bookmark)
-			if err != nil {
-				slog.Error("Failed to create Update{Note} activity for bookmark", "bookmarkID", bookmark.ID, "err", err)
-				return
-			}
-			jobs.ScheduleDatum(jobtype.SendUpdateNote, data)
-		}(id)
-	}
 }
 
 type dataEditLink struct {
@@ -1212,8 +1173,6 @@ func postEditBookmark(w http.ResponseWriter, rq *http.Request) {
 	}
 
 	common := commonWithAutoCompletion()
-
-	oldVisibility := bookmark.Visibility
 
 	if rq.Method == http.MethodGet {
 		tags, err := ctrl.RepoTags.TagsForBookmarkByID(rq.Context(), bookmark.ID)
@@ -1296,57 +1255,13 @@ func postEditBookmark(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	if err := ctrl.RepoLocalBookmarks.EditBookmark(rq.Context(), *bookmark); err != nil {
+	if err := ctrl.SvcBookmarks.Edit(rq.Context(), *bookmark); err != nil {
 		slog.Error("Failed to edit bookmark", "bookmarkID", bookmark.ID, "err", err)
 		http.Error(w, "Failed to edit bookmark", http.StatusInternalServerError)
 		return
 	}
 	http.Redirect(w, rq, fmt.Sprintf("/%d", bookmark.ID), http.StatusSeeOther)
 	slog.Info("Edited bookmark", "bookmarkID", bookmark.ID)
-
-	if ctrl.SvcSettings.Current().FederationEnabled {
-		go func(bookmark types.Bookmark, oldVisibility types.Visibility) {
-			wasPublic := oldVisibility == types.Public
-			isPublic := bookmark.Visibility == types.Public
-
-			// The bookmark remains private.
-			if !wasPublic && !isPublic {
-				return
-			}
-
-			// The bookmark was hidden by the author. Let's broadcast Delete.
-			if wasPublic && !isPublic {
-				data, err := ctrl.Assembly.DeleteNote(bookmark.ID)
-				if err != nil {
-					slog.Error("Failed to create Delete{Note} activity for bookmark", "bookmarkID", bookmark.ID, "err", err)
-					return
-				}
-				jobs.ScheduleDatum(jobtype.SendDeleteNote, data)
-				return
-			}
-
-			bookmark.CreationTime = time.Now().UTC().Format(types.TimeLayout) // It shall match the one generated in DB
-
-			// The bookmark was unpublic, but became public. Let's broadcast Create.
-			if !wasPublic && isPublic {
-				data, err := ctrl.Assembly.CreateNote(bookmark)
-				if err != nil {
-					slog.Error("Failed to create Create{Note} activity for bookmark", "bookmarkID", bookmark.ID, "err", err)
-					return
-				}
-				jobs.ScheduleDatum(jobtype.SendCreateNote, data)
-				return
-			}
-
-			// The bookmark remains public
-			data, err := ctrl.Assembly.UpdateNote(bookmark)
-			if err != nil {
-				slog.Error("Failed to create Update{Note} activity for bookmark", "bookmarkID", bookmark.ID, "err", err)
-				return
-			}
-			jobs.ScheduleDatum(jobtype.SendUpdateNote, data)
-		}(*bookmark, oldVisibility)
-	}
 }
 
 type dataEditTag struct {
@@ -1587,7 +1502,7 @@ func postSaveBookmark(w http.ResponseWriter, rq *http.Request) {
 	}
 
 	// No duplicate found, insert a new bookmark
-	id, err := ctrl.RepoLocalBookmarks.InsertBookmark(rq.Context(), bookmark)
+	id, err := ctrl.SvcBookmarks.Save(rq.Context(), bookmark)
 	if err != nil {
 		slog.Error("Failed to insert bookmark", "err", err)
 		http.Error(w, "Failed to save bookmark", http.StatusInternalServerError)
@@ -1608,21 +1523,6 @@ func postSaveBookmark(w http.ResponseWriter, rq *http.Request) {
 	}
 
 	http.Redirect(w, rq, fmt.Sprintf("/%d", id), http.StatusSeeOther)
-
-	if ctrl.SvcSettings.Current().FederationEnabled {
-		go func(bookmark types.Bookmark) {
-			if bookmark.Visibility != types.Public {
-				return
-			}
-			bookmark.CreationTime = time.Now().UTC().Format(types.TimeLayout) // It shall match the one generated in DB
-			data, err := ctrl.Assembly.CreateNote(bookmark)
-			if err != nil {
-				slog.Error("Failed to create Create{Note} activity for bookmark", "bookmarkID", id, "err", err)
-				return
-			}
-			jobs.ScheduleDatum(jobtype.SendCreateNote, data)
-		}(bookmark)
-	}
 }
 
 type dataBookmark struct {

@@ -17,7 +17,6 @@ import (
 	apgw "git.sr.ht/~bouncepaw/betula/gateways/activitypub"
 	webfingergw "git.sr.ht/~bouncepaw/betula/gateways/webfinger"
 	wwwgw "git.sr.ht/~bouncepaw/betula/gateways/www"
-	"git.sr.ht/~bouncepaw/betula/jobs"
 	apsvc "git.sr.ht/~bouncepaw/betula/svc/activitypub"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/assembly"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
@@ -25,6 +24,7 @@ import (
 	signingshim "git.sr.ht/~bouncepaw/betula/svc/activitypub/signing/legacyshim"
 	archivingsvc "git.sr.ht/~bouncepaw/betula/svc/archiving"
 	authsvc "git.sr.ht/~bouncepaw/betula/svc/auth"
+	bookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/bookmarks"
 	feedssvc "git.sr.ht/~bouncepaw/betula/svc/feeds"
 	helpingsvc "git.sr.ht/~bouncepaw/betula/svc/helping"
 	imexsvc "git.sr.ht/~bouncepaw/betula/svc/imex"
@@ -111,7 +111,6 @@ func main() {
 		os.Exit(1)
 	}
 	signingshim.Use(signer)
-	go jobs.ListenAndWhisper()
 	web.StartServer(newController(svcSettings, svcAuth, signer))
 }
 
@@ -170,7 +169,8 @@ func newController(
 		svcSearching = searchsvc.New(repoSearch)
 		svcHelping   = helpingsvc.New()
 		svcImEx      = imexsvc.New(repoLocalBookmark, www, svcSettings.Current)
-		svcFollow    = apsvc.NewFollowService(repoActor, www, activityPub, webfinger, asm)
+		svcFollow    = apsvc.NewFollowService(repoActor, www, activityPub, webfinger, asm, repoNotif, svcSettings.Current)
+		svcBookmarks = bookmarkssvc.New(repoLocalBookmark, asm, activityPub, svcSettings.Current)
 	)
 
 	if err := svcSettings.ApplyLoggingSettings(context.Background()); err != nil {
@@ -187,6 +187,7 @@ func newController(
 		SvcSearching: svcSearching,
 		SvcHelping:   svcHelping,
 		SvcSettings:  svcSettings,
+		SvcBookmarks: svcBookmarks,
 		SvcImEx:      svcImEx,
 		SvcFollow:    svcFollow,
 

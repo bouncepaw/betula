@@ -49,6 +49,10 @@ type (
 		Follow(ctx context.Context, nickname string) (acct string, err error)
 		// Unfollow unfollows the actor wtih this nickname. Must not be a URL.
 		Unfollow(ctx context.Context, nickname string) error
+
+		ReceiveFollow(ctx context.Context, report FollowReport) error
+		ReceiveAccept(ctx context.Context, report FollowReport) error
+		ReceiveReject(ctx context.Context, report FollowReport) error
 	}
 
 	//nolint:interfacebloat // Forgive me... It's not forever...

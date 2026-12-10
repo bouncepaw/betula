@@ -12,8 +12,6 @@ import (
 	"net/http"
 
 	"git.sr.ht/~bouncepaw/betula/fediverse"
-	"git.sr.ht/~bouncepaw/betula/jobs"
-	"git.sr.ht/~bouncepaw/betula/jobs/jobtype"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxerr"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
@@ -194,7 +192,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.UndoFollowReport:
-		// We'll schedule no job because we are making no network request to handle this.
 		if report.ObjectID != fediverse.OurID() {
 			slog.Info("Unfollow request for someone else, ignoring", "actorID", report.ActorID, "objectID", report.ObjectID)
 			return
@@ -225,12 +222,8 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			return
 		}
 
-		if report.ObjectID == fediverse.OurID() {
-			slog.Info("Someone asked to follow us", "actorID", report.ActorID)
-			jobs.ScheduleJSON(jobtype.SendAcceptFollow, report)
-		} else {
-			slog.Info("Follow request for someone else", "actorID", report.ActorID, "objectID", report.ObjectID)
-			jobs.ScheduleJSON(jobtype.ReceiveRejectFollow, report)
+		if err := ctrl.SvcFollow.ReceiveFollow(rq.Context(), report); err != nil {
+			slog.Error("Failed to receive Follow", "actorID", report.ActorID, "err", err)
 		}
 
 	case apports.AcceptReport:
@@ -251,7 +244,9 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 				ObjectID:         bxstr.StringifyAnything(report.Object["object"]),
 				OriginalActivity: report.Object,
 			}
-			jobs.ScheduleJSON(jobtype.ReceiveAcceptFollow, report)
+			if err := ctrl.SvcFollow.ReceiveAccept(rq.Context(), report); err != nil {
+				slog.Error("Failed to receive Accept{Follow}", "objectID", report.ObjectID, "err", err)
+			}
 		}
 
 	case apports.RejectReport:
@@ -272,7 +267,9 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 				ObjectID:         bxstr.StringifyAnything(report.Object["object"]),
 				OriginalActivity: report.Object,
 			}
-			jobs.ScheduleJSON(jobtype.ReceiveRejectFollow, report)
+			if err := ctrl.SvcFollow.ReceiveReject(rq.Context(), report); err != nil {
+				slog.Error("Failed to receive Reject{Follow}", "objectID", report.ObjectID, "err", err)
+			}
 		}
 
 	case apports.LikeReport:

@@ -61,7 +61,7 @@ func TestUnfollowRemovesFollowingOnSendError(t *testing.T) {
 		"acct:dan@betula.klava.wiki": actor.ID,
 	}}
 	activityPub := apgw.NewActivityPub(repo, db.NewRemoteBookmarkRepo(), svcSettings.Current, signer)
-	svc := NewFollowService(repo, nil, activityPub, webfinger, asm)
+	svc := NewFollowService(repo, nil, activityPub, webfinger, asm, db.New(), svcSettings.Current)
 	be.Err(t, svc.Unfollow(ctx, "@dan@betula.klava.wiki"), nil)
 
 	status, err := repo.SubscriptionStatus(ctx, actor.ID)

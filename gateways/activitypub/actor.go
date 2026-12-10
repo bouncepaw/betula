@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2023 Timur Ismagilov <https://bouncepaw.com>
+// SPDX-FileCopyrightText: 2024 Timur Ismagilov <https://bouncepaw.com>
+// SPDX-FileCopyrightText: 2026 Danila Gorelko
 // SPDX-FileCopyrightText: 2026 Timur Ismagilov <https://bouncepaw.com>
 //
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -5,13 +8,18 @@
 package apgw
 
 import (
+	"bytes"
 	"fmt"
-	"git.sr.ht/~bouncepaw/betula/jobs"
+	"log/slog"
+	"net/http"
+
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
 type Actor struct {
+	ap *ActivityPub
+
 	id                string
 	inboxURL          string
 	preferredUsername string
@@ -28,8 +36,10 @@ type Actor struct {
 
 var _ apports.Actor = &Actor{}
 
-func newActor(dto types.Actor) *Actor {
+func (ap *ActivityPub) newActor(dto types.Actor) *Actor {
 	return &Actor{
+		ap: ap,
+
 		id:                dto.ID,
 		inboxURL:          dto.Inbox,
 		preferredUsername: dto.PreferredUsername,
@@ -66,11 +76,34 @@ func (a *Actor) DisplayedName() string {
 }
 
 func (a *Actor) SendSerializedActivity(activity []byte) error {
-	// TODO: that function shall be this function.
-	return jobs.SendActivityToInbox(activity, a.inboxURL)
+	slog.Info("Sending activity to inbox", "inbox", a.inboxURL, "activity", string(activity))
+	return a.ap.postToInbox(activity, a.inboxURL)
 }
 
 func (a *Actor) sendActivityQuiet(activity []byte) error {
-	// TODO: that function shall be this function.
-	return jobs.SendQuietActivityToInbox(activity, a.inboxURL)
+	slog.Info("Sending activity to inbox", "inbox", a.inboxURL)
+	return a.ap.postToInbox(activity, a.inboxURL)
+}
+
+func (ap *ActivityPub) postToInbox(activity []byte, inbox string) error {
+	rq, err := http.NewRequest(http.MethodPost, inbox, bytes.NewReader(activity))
+	if err != nil {
+		slog.Error("Failed to create request for sending activity", "err", err)
+		return err
+	}
+
+	rq.Header.Set("User-Agent", ap.settings().UserAgent)
+	rq.Header.Set("Content-Type", types.ActivityType)
+	ap.signer.SignRequest(rq, activity)
+
+	resp, err := ap.httpClient.Do(rq)
+	if err != nil {
+		slog.Error("Failed to send activity to inbox", "err", err, "inbox", inbox)
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		slog.Warn("Sent activity returned non-OK status", "inbox", inbox, "status", resp.StatusCode)
+	}
+	return nil
 }

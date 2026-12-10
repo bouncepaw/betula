@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Danila Gorelko
+// SPDX-FileCopyrightText: 2026 Timur Ismagilov <https://bouncepaw.com>
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"git.sr.ht/~bouncepaw/betula/db"
+	bookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/bookmarks"
 	settingssvc "git.sr.ht/~bouncepaw/betula/svc/settings"
 	"git.sr.ht/~bouncepaw/betula/types"
 	"github.com/nalgeon/be"
@@ -46,6 +48,7 @@ func TestPostSaveBookmarkStripsPlaceholderDescription(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			db.InitInMemoryDB()
 			ctrl.SvcSettings = settingssvc.New(db.NewSettingsRepo(), db.NewLocalBookmarksRepo(), "test")
+			ctrl.SvcBookmarks = bookmarkssvc.New(db.NewLocalBookmarksRepo(), nil, nil, ctrl.SvcSettings.Current)
 
 			form := url.Values{}
 			form.Set("url", "https://example.com")

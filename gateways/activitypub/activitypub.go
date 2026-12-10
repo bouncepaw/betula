@@ -84,7 +84,7 @@ func (ap *ActivityPub) BroadcastToFollowers(
 			defer wg.Done()
 			defer func() { <-sema }()
 
-			actor := newActor(follower)
+			actor := ap.newActor(follower)
 			err := actor.sendActivityQuiet(activity)
 			if err != nil {
 				slog.Error("Failed to send activity to follower",
@@ -139,7 +139,7 @@ func (ap *ActivityPub) ActorByID(
 ) (apports.Actor, error) {
 	actorDTO, err := ap.actorRepo.GetActorByID(ctx, actorID, opts)
 	if err == nil {
-		return newActor(actorDTO), nil
+		return ap.newActor(actorDTO), nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
@@ -155,7 +155,7 @@ func (ap *ActivityPub) ActorByID(
 		return nil, err
 	}
 
-	return newActor(actorDTO), nil
+	return ap.newActor(actorDTO), nil
 }
 
 func (ap *ActivityPub) RefetchAllActors(ctx context.Context) error {
