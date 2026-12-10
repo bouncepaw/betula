@@ -21,7 +21,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
@@ -34,6 +33,7 @@ type ActivityPub struct {
 	remoteBookmarkRepo apports.RemoteBookmarkRepository
 	noteParser         *parsing.NoteParser
 	settings           func() settingsports.Snapshot
+	signer             apports.Signer
 
 	logger     *slog.Logger
 	httpClient *http.Client
@@ -45,12 +45,14 @@ func NewActivityPub(
 	actorRepo apports.ActorRepository,
 	remoteBookmarkRepo apports.RemoteBookmarkRepository,
 	settings func() settingsports.Snapshot,
+	signer apports.Signer,
 ) *ActivityPub {
 	return &ActivityPub{
 		actorRepo:          actorRepo,
 		remoteBookmarkRepo: remoteBookmarkRepo,
 		noteParser:         parsing.NewNoteParser(settings),
 		settings:           settings,
+		signer:             signer,
 
 		logger: slog.Default(),
 		httpClient: &http.Client{
@@ -199,7 +201,7 @@ func (ap *ActivityPub) Deref(ctx context.Context, id string) (apports.Dict, erro
 	req.Header.Set("Accept", types.OtherActivityType)
 	req.Header.Add("Accept", types.ActivityType)
 
-	signing.SignRequest(req, nil)
+	ap.signer.SignRequest(req, nil)
 	resp, err := ap.httpClient.Do(req)
 	if err != nil {
 		return nil, err

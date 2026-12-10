@@ -15,9 +15,13 @@ import (
 
 type (
 	Repository interface {
+		MetaRepository
+
 		GetLoggingSettings(context.Context) (LoggingSettings, error)
 		SetLoggingSettings(context.Context, LoggingSettings) error
+	}
 
+	MetaRepository interface {
 		// MetaEntry* read a single BetulaMeta value. They return the zero value
 		// (an invalid sql.Null*, an empty string, a nil slice) when the key is
 		// absent. These are differently typed variants of one query because Go

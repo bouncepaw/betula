@@ -24,7 +24,6 @@ import (
 
 	"git.sr.ht/~bouncepaw/betula/fediverse"
 	"git.sr.ht/~bouncepaw/betula/fediverse/fedisearch"
-	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	"git.sr.ht/~bouncepaw/betula/types"
@@ -204,7 +203,7 @@ func getLocalActorObject(w http.ResponseWriter, rq *http.Request) {
 		"publicKey": map[string]string{
 			"id":           fediverse.OurID() + "#main-key",
 			"owner":        fediverse.OurID(),
-			"publicKeyPem": signing.PublicKey(),
+			"publicKeyPem": ctrl.Signer.PublicKey(),
 		},
 		"followers": siteURL + "/followers",
 		"following": siteURL + "/following",
@@ -459,7 +458,7 @@ func postFediSearchAPI(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	if ok := signing.VerifyRequestSignature(rq, data); !ok {
+	if ok := ctrl.Signer.VerifyRequestSignature(rq, data); !ok {
 		slog.Warn("Failed to verify signature for fedisearch request")
 		http.Error(w, "Failed to verify signature", http.StatusUnauthorized)
 		return

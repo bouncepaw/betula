@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 
 	"git.sr.ht/~bouncepaw/betula/db"
-	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	apgw "git.sr.ht/~bouncepaw/betula/gateways/activitypub"
 	webfingergw "git.sr.ht/~bouncepaw/betula/gateways/webfinger"
 	wwwgw "git.sr.ht/~bouncepaw/betula/gateways/www"
@@ -22,6 +21,8 @@ import (
 	apsvc "git.sr.ht/~bouncepaw/betula/svc/activitypub"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/assembly"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
+	"git.sr.ht/~bouncepaw/betula/svc/activitypub/signing"
+	signingshim "git.sr.ht/~bouncepaw/betula/svc/activitypub/signing/legacyshim"
 	archivingsvc "git.sr.ht/~bouncepaw/betula/svc/archiving"
 	authsvc "git.sr.ht/~bouncepaw/betula/svc/auth"
 	feedssvc "git.sr.ht/~bouncepaw/betula/svc/feeds"
@@ -104,12 +105,21 @@ func main() {
 			os.Exit(1)
 		}
 	}
-	signing.EnsureKeysFromDatabase()
+	signer, err := signing.New(context.Background(), db.NewSettingsRepo(), db.NewActorRepo(), svcSettings.Current)
+	if err != nil {
+		slog.Error("Failed to set up keys", "err", err)
+		os.Exit(1)
+	}
+	signingshim.Use(signer)
 	go jobs.ListenAndWhisper()
-	web.StartServer(newController(svcSettings, svcAuth))
+	web.StartServer(newController(svcSettings, svcAuth, signer))
 }
 
-func newController(svcSettings *settingssvc.Service, svcAuth *authsvc.Service) web.Controller {
+func newController(
+	svcSettings *settingssvc.Service,
+	svcAuth *authsvc.Service,
+	signer *signing.Signer,
+) web.Controller {
 	var (
 		repoLike           = db.NewLikeRepo()
 		repoLikeCollection = db.NewLikeCollectionRepo()
@@ -123,7 +133,7 @@ func newController(svcSettings *settingssvc.Service, svcAuth *authsvc.Service) w
 		repoSearch         = db.NewSearchRepo()
 
 		obeliskFetcher = archivingsvc.NewObeliskFetcher()
-		activityPub    = apgw.NewActivityPub(repoActor, repoRemoteBookmark, svcSettings.Current)
+		activityPub    = apgw.NewActivityPub(repoActor, repoRemoteBookmark, svcSettings.Current, signer)
 		www            = wwwgw.New(svcSettings.Current)
 		htmlSanitizer  = wwwgw.NewSanitizer()
 		webfinger      = webfingergw.New(svcSettings.Current)
@@ -187,6 +197,7 @@ func newController(svcSettings *settingssvc.Service, svcAuth *authsvc.Service) w
 		HTMLSanitizer: htmlSanitizer,
 		Assembly:      asm,
 		Guesser:       guesser,
+		Signer:        signer,
 
 		RepoRemoteBookmark: repoRemoteBookmark,
 		RepoActor:          repoActor,

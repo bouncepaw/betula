@@ -12,7 +12,6 @@ import (
 	"io"
 	"net/http"
 
-	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
@@ -23,7 +22,7 @@ func (ap *ActivityPub) dereferenceActorID(actorID string) (types.Actor, error) {
 		return types.Actor{}, fmt.Errorf("failed to request actor: %w", err)
 	}
 	req.Header.Set("Accept", types.ActivityType)
-	signing.SignRequest(req, nil)
+	ap.signer.SignRequest(req, nil)
 
 	resp, err := ap.httpClient.Do(req)
 	if err != nil {

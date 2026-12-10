@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 
 	"git.sr.ht/~bouncepaw/betula/types"
 )
@@ -97,5 +98,13 @@ type (
 		UpdateNote(bookmark types.Bookmark) (json.RawMessage, error)
 		UpdateNoteWithLikes(bookmark types.Bookmark, likeCounter int) (json.RawMessage, error)
 		NoteFromBookmark(bookmark types.Bookmark) (Dict, error)
+	}
+
+	Signer interface {
+		// SignRequest signs the request.
+		SignRequest(rq *http.Request, content []byte)
+		PublicKey() string
+		// VerifyRequestSignature returns true if the request has correct signature. This function makes HTTP requests on your behalf to retrieve the public key.
+		VerifyRequestSignature(rq *http.Request, content []byte) bool
 	}
 )

@@ -18,9 +18,9 @@ import (
 	"net/http"
 	"strings"
 
-	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
+	signingshim "git.sr.ht/~bouncepaw/betula/svc/activitypub/signing/legacyshim"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -88,7 +88,7 @@ func dereferenceActorID(actorID string) (*types.Actor, error) {
 		return nil, fmt.Errorf("requesting actor: %w", err)
 	}
 	req.Header.Set("Accept", types.ActivityType)
-	signing.SignRequest(req, nil)
+	signingshim.SignRequest(req, nil)
 
 	resp, err := client.Do(req)
 	if err != nil {

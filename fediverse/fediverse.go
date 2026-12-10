@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"git.sr.ht/~bouncepaw/betula/db"
-	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
+	signingshim "git.sr.ht/~bouncepaw/betula/svc/activitypub/signing/legacyshim"
 	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 )
 
@@ -41,7 +41,7 @@ func PostSignedDocumentToAddress(doc []byte, contentType string, accept string, 
 	rq.Header.Set("User-Agent", settingshim.UserAgent())
 	rq.Header.Set("Content-Type", contentType)
 	rq.Header.Set("Accept", accept)
-	signing.SignRequest(rq, doc)
+	signingshim.SignRequest(rq, doc)
 
 	resp, err := client.Do(rq)
 	if err != nil {

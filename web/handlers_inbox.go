@@ -12,7 +12,6 @@ import (
 	"net/http"
 
 	"git.sr.ht/~bouncepaw/betula/fediverse"
-	"git.sr.ht/~bouncepaw/betula/fediverse/signing"
 	"git.sr.ht/~bouncepaw/betula/jobs"
 	"git.sr.ht/~bouncepaw/betula/jobs/jobtype"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxerr"
@@ -129,7 +128,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 				slog.Error("Failed to fetch actor", "err", err)
 				return
 			}
-			if signedOK := signing.VerifyRequestSignature(rq, data); !signedOK {
+			if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
 				slog.Error("Failed to verify signature", "actorID", report.ActorID)
 				return
 			}
@@ -159,7 +158,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := signing.VerifyRequestSignature(rq, data); !signedOK {
+		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
 			slog.Error("Failed to verify signature", "actorID", report.ActorID)
 			return
 		}
@@ -179,7 +178,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := signing.VerifyRequestSignature(rq, data); !signedOK {
+		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
 			slog.Error("Failed to verify signature", "actorID", report.ActorID)
 			return
 		}
@@ -221,7 +220,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := signing.VerifyRequestSignature(rq, data); !signedOK {
+		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
 			slog.Error("Failed to verify signature", "actorID", report.ActorID)
 			return
 		}
@@ -240,7 +239,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := signing.VerifyRequestSignature(rq, data); !signedOK {
+		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
 			slog.Error("Failed to verify signature", "actorID", report.ActorID)
 			return
 		}
@@ -261,7 +260,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := signing.VerifyRequestSignature(rq, data); !signedOK {
+		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
 			slog.Error("Failed to verify signature", "actorID", report.ActorID)
 			return
 		}
@@ -282,7 +281,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := signing.VerifyRequestSignature(rq, data); !signedOK {
+		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
 			slog.Error("Failed to verify signature", "actorID", report.ActorID)
 			return
 		}
@@ -307,7 +306,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := signing.VerifyRequestSignature(rq, data); !signedOK {
+		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
 			slog.Error("Failed to verify signature", "actorID", report.Object.ActorID)
 			return
 		}

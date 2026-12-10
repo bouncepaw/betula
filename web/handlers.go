@@ -84,6 +84,7 @@ type Controller struct {
 
 	Assembly      apports.Assembly
 	Guesser       apports.Guesser
+	Signer        apports.Signer
 	ActivityPub   apports.ActivityPub
 	WWW           wwwports.WorldWideWeb
 	HTMLSanitizer wwwports.HTMLSanitizer
