@@ -17,9 +17,7 @@ import (
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/assembly"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/signing"
-	signingshim "git.sr.ht/~bouncepaw/betula/svc/activitypub/signing/legacyshim"
 	settingssvc "git.sr.ht/~bouncepaw/betula/svc/settings"
-	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -35,11 +33,9 @@ func TestUnfollowRemovesFollowingOnSendError(t *testing.T) {
 	db.InitInMemoryDB()
 	svcSettings := settingssvc.New(db.NewSettingsRepo(), db.NewLocalBookmarksRepo(), "test")
 	be.Err(t, svcSettings.Reload(t.Context()), nil)
-	settingshim.Use(svcSettings.Current)
 	signer, err := signing.New(t.Context(), db.NewSettingsRepo(), db.NewActorRepo(), svcSettings.Current)
 	be.Err(t, err, nil)
-	signingshim.Use(signer)
-	asm := assembly.New(settingshim.Current)
+	asm := assembly.New(svcSettings.Current)
 
 	actor := types.Actor{
 		ID:                "https://betula.klava.wiki/@dan",

@@ -53,7 +53,6 @@ import (
 	notiftypes "git.sr.ht/~bouncepaw/betula/types/notif"
 
 	"git.sr.ht/~bouncepaw/betula/db"
-	"git.sr.ht/~bouncepaw/betula/fediverse"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
@@ -436,7 +435,7 @@ func handlerAt(w http.ResponseWriter, rq *http.Request) {
 	case isRemote && !wantsActivity:
 		slog.Info("Request remote user as page", "user", user, "host", host)
 
-		actor, err := fediverse.RequestActorByNickname(fmt.Sprintf("%s@%s", user, host))
+		actor, err := ctrl.SvcFollow.ActorByAcct(rq.Context(), user, host)
 		if err != nil {
 			slog.Error("While fetching remote profile", "user", user, "host", host, "err", err)
 			handlerNotFound(w, rq)
@@ -460,7 +459,7 @@ func handlerAt(w http.ResponseWriter, rq *http.Request) {
 		notifs := followNotifications(rq)
 
 		account := renderedActor{
-			Actor:         *actor,
+			Actor:         actor,
 			Next:          "/" + actor.Acct(),
 			HTMLSanitizer: ctrl.HTMLSanitizer,
 		}

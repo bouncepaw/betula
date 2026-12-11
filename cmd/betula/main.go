@@ -22,7 +22,6 @@ import (
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/assembly"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/signing"
-	signingshim "git.sr.ht/~bouncepaw/betula/svc/activitypub/signing/legacyshim"
 	archivingsvc "git.sr.ht/~bouncepaw/betula/svc/archiving"
 	authsvc "git.sr.ht/~bouncepaw/betula/svc/auth"
 	bookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/bookmarks"
@@ -36,7 +35,6 @@ import (
 	remotebookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/remotebookmarks"
 	searchsvc "git.sr.ht/~bouncepaw/betula/svc/searching"
 	settingssvc "git.sr.ht/~bouncepaw/betula/svc/settings"
-	settingshim "git.sr.ht/~bouncepaw/betula/svc/settings/legacyshim"
 	"git.sr.ht/~bouncepaw/betula/web"
 	_ "git.sr.ht/~bouncepaw/betula/web" // For init()
 )
@@ -83,7 +81,6 @@ func main() {
 	defer db.Finalize()
 
 	svcSettings := settingssvc.New(db.NewSettingsRepo(), db.NewLocalBookmarksRepo(), "v1.9.1")
-	settingshim.Use(svcSettings.Current)
 	svcAuth := authsvc.New(db.NewCredentialsRepo(), db.NewSessionsRepo(), svcSettings.Reload)
 
 	if resetPassword {
@@ -112,7 +109,6 @@ func main() {
 		slog.Error("Failed to set up keys", "err", err)
 		os.Exit(1)
 	}
-	signingshim.Use(signer)
 	web.StartServer(newController(svcSettings, svcAuth, signer))
 }
 
@@ -188,20 +184,19 @@ func newController(
 	}
 
 	return web.Controller{
-		SvcAuth:       svcAuth,
-		SvcNotif:      svcNotif,
-		SvcArchiving:  svcArchiving,
-		SvcLiking:     svcLiking,
-		SvcRemarking:  svcRemarking,
-		SvcFeeds:      svcFeeds,
-		SvcSearching:  svcSearching,
-		SvcHelping:    svcHelping,
-		SvcSettings:   svcSettings,
-		SvcBookmarks:  svcBookmarks,
-		SvcImEx:       svcImEx,
-		SvcFollow:     svcFollow,
-		SvcFediSearch: svcFediSearch,
-
+		SvcAuth:            svcAuth,
+		SvcNotif:           svcNotif,
+		SvcArchiving:       svcArchiving,
+		SvcLiking:          svcLiking,
+		SvcRemarking:       svcRemarking,
+		SvcFeeds:           svcFeeds,
+		SvcSearching:       svcSearching,
+		SvcHelping:         svcHelping,
+		SvcSettings:        svcSettings,
+		SvcBookmarks:       svcBookmarks,
+		SvcImEx:            svcImEx,
+		SvcFollow:          svcFollow,
+		SvcFediSearch:      svcFediSearch,
 		SvcRemoteBookmarks: svcRemoteBookmarks,
 
 		ActivityPub:   activityPub,

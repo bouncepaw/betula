@@ -52,8 +52,7 @@ func New(
 }
 
 func (s *Signer) SignRequest(rq *http.Request, content []byte) {
-	settings := s.settings()
-	keyId := settings.SiteURL + "/@" + settings.AdminUsername + "#main-key"
+	keyId := s.settings().OurID() + "#main-key"
 	httpsig.SignRequest(keyId, s.privateKey, rq, content)
 }
 

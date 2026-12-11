@@ -61,6 +61,11 @@ type Snapshot struct {
 	SiteDescriptionHTML template.HTML
 }
 
+// OurID returns the ActivityPub ID of our actor.
+func (s Snapshot) OurID() string {
+	return s.SiteURL + "/@" + s.AdminUsername
+}
+
 type (
 	LoggingSettings struct {
 		Method   *LoggingMethod `json:"method"`

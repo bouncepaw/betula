@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net/http"
 
-	"git.sr.ht/~bouncepaw/betula/fediverse"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxerr"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
@@ -121,7 +120,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 		if !bxerr.Among(err, remarkingports.ErrNotRemark, remarkingports.ErrRemarkOfRemote) {
-			_, err = fediverse.RequestActorByID(report.ActorID)
+			_, err = ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 			if err != nil {
 				slog.Error("Failed to fetch actor", "err", err)
 				return
@@ -151,7 +150,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.UndoAnnounceReport:
-		_, err := fediverse.RequestActorByID(report.ActorID)
+		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
@@ -171,7 +170,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.AnnounceReport:
-		_, err := fediverse.RequestActorByID(report.ActorID)
+		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
@@ -192,7 +191,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.UndoFollowReport:
-		if report.ObjectID != fediverse.OurID() {
+		if report.ObjectID != ctrl.SvcSettings.Current().OurID() {
 			slog.Info("Unfollow request for someone else, ignoring", "actorID", report.ActorID, "objectID", report.ObjectID)
 			return
 		}
@@ -212,7 +211,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.FollowReport:
-		_, err := fediverse.RequestActorByID(report.ActorID)
+		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
@@ -227,7 +226,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.AcceptReport:
-		_, err := fediverse.RequestActorByID(report.ActorID)
+		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
@@ -250,7 +249,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.RejectReport:
-		_, err := fediverse.RequestActorByID(report.ActorID)
+		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
@@ -273,7 +272,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.LikeReport:
-		_, err := fediverse.RequestActorByID(report.ActorID)
+		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
@@ -298,7 +297,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.UndoLikeReport:
-		_, err := fediverse.RequestActorByID(report.Object.ActorID)
+		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.Object.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
 			return

@@ -110,11 +110,6 @@ func (svc *FollowService) Unfollow(ctx context.Context, nickname string) error {
 	return nil
 }
 
-func (svc *FollowService) ourID() string {
-	settings := svc.settings()
-	return settings.SiteURL + "/@" + settings.AdminUsername
-}
-
 func (svc *FollowService) ReceiveFollow(ctx context.Context, report apports.FollowReport) error {
 	if !bxstr.IsValidURL(report.ActorID) {
 		return fmt.Errorf("invalid actor ID %q", report.ActorID)
@@ -125,7 +120,7 @@ func (svc *FollowService) ReceiveFollow(ctx context.Context, report apports.Foll
 		return fmt.Errorf("failed to get actor %s: %w", report.ActorID, err)
 	}
 
-	if report.ObjectID != svc.ourID() {
+	if report.ObjectID != svc.settings().OurID() {
 		slog.Info("Follow request for someone else", "actorID", report.ActorID, "objectID", report.ObjectID)
 		activity, err := svc.asm.NewReject(report.OriginalActivity)
 		if err != nil {

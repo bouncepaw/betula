@@ -53,6 +53,10 @@ type (
 		ReceiveFollow(ctx context.Context, report FollowReport) error
 		ReceiveAccept(ctx context.Context, report FollowReport) error
 		ReceiveReject(ctx context.Context, report FollowReport) error
+
+		// ActorByAcct returns the actor with the given handle, from the cache if
+		// possible, otherwise via WebFinger. The cached actor might be stale.
+		ActorByAcct(ctx context.Context, user, host string) (types.Actor, error)
 	}
 
 	//nolint:interfacebloat // Forgive me... It's not forever...

@@ -52,11 +52,6 @@ func New(
 	}
 }
 
-func (svc *Service) ourID() string {
-	var s = svc.settings()
-	return s.SiteURL + "/@" + s.AdminUsername
-}
-
 func (svc *Service) StateFromFormParams(ctx context.Context, params url.Values) (*fedisearchports.State, error) {
 	var (
 		s = fedisearchports.State{
@@ -134,7 +129,7 @@ func (svc *Service) FetchPage(
 	var requestedActors []string
 	var bookmarks []types.RemoteBookmark
 
-	var reqs = requestsToMake(s, svc.ourID(), rand.New(rand.NewSource(time.Now().Unix())))
+	var reqs = requestsToMake(s, svc.settings().OurID(), rand.New(rand.NewSource(time.Now().Unix())))
 	slog.Info("Making federated search requests",
 		"len(reqs)", len(reqs), "query", s.Query)
 
@@ -209,7 +204,7 @@ func (svc *Service) ParseAPIRequest(ctx context.Context, data []byte) (*fedisear
 	switch {
 	case req.Version != "v1":
 		return nil, fedisearchports.ErrUnsupportedVersion
-	case req.To != svc.ourID():
+	case req.To != svc.settings().OurID():
 		return nil, fedisearchports.ErrWrongTo
 	case status != types.SubscriptionMutual:
 		return nil, fedisearchports.ErrNotMutual

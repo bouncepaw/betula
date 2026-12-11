@@ -24,11 +24,6 @@ import (
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
-func (r *Service) ourID() string {
-	settings := r.settings()
-	return settings.SiteURL + "/@" + settings.AdminUsername
-}
-
 func (r *Service) renderRemoteDescription(
 	source sql.NullString,
 	sourceType types.SourceType,
@@ -122,7 +117,7 @@ func (r *Service) authorsFor(
 			continue
 		}
 
-		if rb.ActorID == r.ourID() {
+		if rb.ActorID == r.settings().OurID() {
 			authors[rb.ActorID] = ownActor{
 				id:       rb.ActorID,
 				username: settings.AdminUsername,

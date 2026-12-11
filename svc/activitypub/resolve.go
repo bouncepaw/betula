@@ -1,3 +1,4 @@
+// SPDX-FileCopyrightText: 2024 Timur Ismagilov <https://bouncepaw.com>
 // SPDX-FileCopyrightText: 2026 Timur Ismagilov <https://bouncepaw.com>
 //
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -6,6 +7,8 @@ package apsvc
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -57,6 +60,31 @@ func (svc *FollowService) resolveActor3Methods(ctx context.Context, input string
 		return svc.activityPub.ActorByID(ctx, href, apports.GetActorsOpts{GetPublicKey: true})
 	}
 	return nil, fmt.Errorf("no ActivityPub actor link found at %s: %w", input, err)
+}
+
+func (svc *FollowService) ActorByAcct(ctx context.Context, user, host string) (types.Actor, error) {
+	actor, err := svc.repo.ActorByAcct(ctx, user, host)
+	if err == nil {
+		return actor, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return types.Actor{}, err
+	}
+
+	acct := webfingerports.Acct{User: user, Host: host}
+	id, err := svc.webfinger.DereferenceAcct(acct)
+	if err != nil {
+		return types.Actor{}, fmt.Errorf("failed to webfinger %s: %w", acct, err)
+	}
+	if id == "" {
+		return types.Actor{}, fmt.Errorf("no ActivityPub actor found for %s", acct)
+	}
+
+	opts := apports.GetActorsOpts{GetPublicKey: true}
+	if _, err = svc.activityPub.ActorByID(ctx, id, opts); err != nil {
+		return types.Actor{}, err
+	}
+	return svc.repo.GetActorByID(ctx, id, opts)
 }
 
 func webFingerAcct(input string) (acct webfingerports.Acct, ok bool) {

@@ -13,6 +13,8 @@ package web
 
 import (
 	"bytes"
+	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,7 +24,6 @@ import (
 	"net/url"
 	"time"
 
-	"git.sr.ht/~bouncepaw/betula/fediverse"
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	fedisearchports "git.sr.ht/~bouncepaw/betula/ports/fedisearch"
@@ -182,6 +183,7 @@ func getLocalActorObject(w http.ResponseWriter, rq *http.Request) {
 		settings      = ctrl.SvcSettings.Current()
 		siteURL       = settings.SiteURL
 		adminUsername = settings.AdminUsername
+		ourID         = settings.OurID()
 
 		b   bytes.Buffer
 		enc = json.NewEncoder(&b)
@@ -195,20 +197,20 @@ func getLocalActorObject(w http.ResponseWriter, rq *http.Request) {
 			"https://purl.archive.org/socialweb/webfinger", // FEP-2c59
 		},
 		"type":              "Person",
-		"id":                fediverse.OurID(),
+		"id":                ourID,
 		"preferredUsername": adminUsername,
 		"name":              settings.SiteName,
 		"inbox":             siteURL + "/inbox",
 		"summary":           settings.SiteDescriptionHTML,
 		"publicKey": map[string]string{
-			"id":           fediverse.OurID() + "#main-key",
-			"owner":        fediverse.OurID(),
+			"id":           ourID + "#main-key",
+			"owner":        ourID,
 			"publicKeyPem": ctrl.Signer.PublicKey(),
 		},
 		"followers": siteURL + "/followers",
 		"following": siteURL + "/following",
 		"outbox":    siteURL + "/outbox",
-		"url":       fediverse.OurID(),
+		"url":       ourID,
 		"icon": map[string]string{
 			"type":      "Image",
 			"mediaType": "image/png",
@@ -299,7 +301,6 @@ type dataRemark struct {
 
 	ErrorInvalidURL,
 	ErrorEmptyURL,
-	ErrorImpossible,
 	ErrorTimeout bool
 	Err error
 
@@ -323,6 +324,30 @@ func getRemark(w http.ResponseWriter, rq *http.Request) {
 	templateExec(w, rq, templateRemark, remarkFormData(rq))
 }
 
+// fetchBookmarkAsRemark fetches a bookmark on the given address.
+func fetchBookmarkAsRemark(ctx context.Context, uri string) (*types.Bookmark, error) {
+	remote, err := ctrl.ActivityPub.DerefRemoteBookmark(ctx, uri)
+	if err != nil {
+		slog.Error("Failed to fetch bookmark for remark", "uri", uri, "err", err)
+		return nil, err
+	}
+
+	bookmark := &types.Bookmark{
+		Tags:        remote.Tags,
+		URL:         remote.URL,
+		Title:       remote.Title,
+		Description: remote.Source.String,
+		Visibility:  types.Public,
+		RemarkedID:  &uri,
+		OriginalAuthor: sql.NullString{
+			String: remote.ActorID,
+			Valid:  true,
+		},
+	}
+	slog.Info("Fetched bookmark for remark", "uri", uri, "bookmark", bookmark)
+	return bookmark, nil
+}
+
 func postRemark(w http.ResponseWriter, rq *http.Request) {
 	formData := remarkFormData(rq)
 	// Input validation
@@ -338,10 +363,8 @@ func postRemark(w http.ResponseWriter, rq *http.Request) {
 	return
 
 fetchRemoteBookmark:
-	bookmark, err := fediverse.FetchBookmarkAsRemark(formData.URL)
-	if errors.Is(err, fediverse.ErrNotBookmark) {
-		formData.ErrorImpossible = true
-	} else if err != nil {
+	bookmark, err := fetchBookmarkAsRemark(rq.Context(), formData.URL)
+	if err != nil {
 		// Check if it's a timeout error
 		var urlErr *url.Error
 		if errors.As(err, &urlErr) && urlErr.Timeout() {
