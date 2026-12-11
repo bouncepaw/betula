@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2025 Timur Ismagilov <https://bouncepaw.com>
 // SPDX-FileCopyrightText: 2026 Iaroslav Angliuster <https://mysh.dev>
+// SPDX-FileCopyrightText: 2026 Timur Ismagilov <https://bouncepaw.com>
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-package notifsvc
+package web
 
 import (
 	"bytes"
@@ -14,34 +15,26 @@ import (
 	"html/template"
 	"log/slog"
 
-	"git.sr.ht/~bouncepaw/betula/db"
-	wwwgw "git.sr.ht/~bouncepaw/betula/gateways/www"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	remotebookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/remotebookmarks"
 	"git.sr.ht/~bouncepaw/betula/types"
 	notiftypes "git.sr.ht/~bouncepaw/betula/types/notif"
 )
 
-var (
-	actorRepo = db.NewActorRepo()
-	sanitizer = wwwgw.NewSanitizer()
-)
-
-// Render returns an HTML representation of the notification
+// renderNotification returns an HTML representation of the notification
 // that is ready to be inserted on the notifications page.
 //
 // This didn't fit well into the templates well, so it's
 // a separate function.
-func Render(notif notiftypes.Notification) template.HTML {
+func renderNotification(notif notiftypes.Notification) template.HTML {
 	rendered := renderedNotification(notif)
 	return rendered.AsHTML()
 }
 
 // TODO: Might introduce caching in the future, maybe.
-// TODO: Architecture is a mess around here.
 
 func renderAuthor(actorID string) (template.HTML, error) {
-	actor, err := actorRepo.GetActorByID(context.Background(), actorID, apports.GetActorsOpts{})
+	actor, err := ctrl.RepoActor.GetActorByID(context.Background(), actorID, apports.GetActorsOpts{})
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}
@@ -153,7 +146,7 @@ func (n *renderedNotification) remarkAsHTML() (template.HTML, error) {
 			Author:    author,
 			RemarkURL: payload.RemarkURL,
 			RemarkText: remotebookmarkssvc.RenderRemoteDescription(
-				sanitizer,
+				ctrl.HTMLSanitizer,
 				payload.Source,
 				payload.SourceType,
 				payload.DescriptionHTML,

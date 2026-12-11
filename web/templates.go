@@ -27,7 +27,6 @@ import (
 	"git.sr.ht/~bouncepaw/betula/pkg/myco"
 	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
-	notiftypes "git.sr.ht/~bouncepaw/betula/svc/notif"
 	remotebookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/remotebookmarks"
 	"git.sr.ht/~bouncepaw/betula/types"
 )
@@ -192,7 +191,7 @@ var funcMapForTime = template.FuncMap{
 }
 
 var funcMapForNotifications = template.FuncMap{
-	"render": notiftypes.Render,
+	"render": renderNotification,
 }
 
 type NotificationCategory string
