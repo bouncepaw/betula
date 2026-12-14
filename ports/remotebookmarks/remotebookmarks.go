@@ -14,7 +14,7 @@ type (
 	RemoteBookmarkRepository interface {
 		Exists(id string) (bool, error)
 		GetActorIDFor(bookmarkID string) (string, error)
-		Delete(ctx context.Context, bookmarkID string) error
+		Delete(ctx context.Context, bookmarkID, actorID string) error
 
 		// TODO: Add error to the signatures of the following methods.
 

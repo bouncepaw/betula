@@ -61,8 +61,8 @@ where ID = ?`, bookmarkID)
 	return b, true
 }
 
-func (repo *RepoRemoteBookmarks) Delete(ctx context.Context, bookmarkID string) error {
-	_, err := db.ExecContext(ctx, `delete from Timeline where ID = ?`, bookmarkID)
+func (repo *RepoRemoteBookmarks) Delete(ctx context.Context, bookmarkID, actorID string) error {
+	_, err := db.ExecContext(ctx, `delete from Timeline where ID = ? and ActorID = ?`, bookmarkID, actorID)
 	return err
 }
 

@@ -35,7 +35,7 @@ type (
 		// RemarksOf returns all remarks known about the specified bookmark.
 		RemarksOf(ctx context.Context, bookmarkID int) ([]types.RemarkInfo, error)
 		SaveRemark(ctx context.Context, bookmarkID int, remark types.RemarkInfo) error
-		DeleteRemark(ctx context.Context, bookmarkID int, remarkURL string) error
+		DeleteRemark(ctx context.Context, bookmarkID int, remarkURL, actorID string) error
 	}
 
 	EventCreateRemark struct {

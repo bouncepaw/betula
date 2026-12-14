@@ -51,7 +51,7 @@ func (g *Guesser) guessUndo(activity apports.Dict) (any, error) {
 		return nil, ErrNoObject
 	}
 
-	if objectMap["type"] != "Announce" && getIDSomehow(objectMap, "actor") != getIDSomehow(activity, "actor") {
+	if getIDSomehow(objectMap, "actor") != getIDSomehow(activity, "actor") {
 		return nil, ErrActorMismatch
 	}
 

@@ -70,7 +70,9 @@ on conflict do nothing`
 	return err
 }
 
-func (repo *RemarksRepo) DeleteRemark(ctx context.Context, bookmarkID int, remarkURL string) error {
-	_, err := db.ExecContext(ctx, `delete from KnownReposts where RepostURL = ? and PostID = ?`, remarkURL, bookmarkID)
+func (repo *RemarksRepo) DeleteRemark(ctx context.Context, bookmarkID int, remarkURL, actorID string) error {
+	_, err := db.ExecContext(ctx,
+		`delete from KnownReposts where RepostURL = ? and PostID = ? and ReposterName = ?`,
+		remarkURL, bookmarkID, actorID)
 	return err
 }

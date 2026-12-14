@@ -127,5 +127,5 @@ func (svc *Service) ReceiveDeleteRemark(
 		return remarkingports.ErrRemarkOfRemote
 	}
 
-	return svc.remarkRepo.DeleteRemark(ctx, id, bm.ID)
+	return svc.remarkRepo.DeleteRemark(ctx, id, bm.ID, event.ActorID)
 }

@@ -7,7 +7,9 @@
 package web
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -76,16 +78,15 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			// no return
 		}
 
-		if !bxerr.Among(err, remarkingports.ErrNotRemark, remarkingports.ErrRemarkOfRemote) {
-			status, err := ctrl.RepoActor.SubscriptionStatus(rq.Context(), report.Bookmark.ActorID)
-			if err != nil {
-				slog.Error("Failed to get subscription status", "actorID", report.Bookmark.ActorID, "err", err)
-				return
-			}
-			if !status.WeFollowThem() {
-				slog.Info("Received bookmark from non-followed, ignoring", "actorID", report.Bookmark.ActorID, "bookmarkID", report.Bookmark.ID)
-				return
-			}
+		status, err := ctrl.RepoActor.SubscriptionStatus(rq.Context(), report.Bookmark.ActorID)
+		if err != nil {
+			slog.Error("Failed to get subscription status", "actorID", report.Bookmark.ActorID, "err", err)
+			return
+		}
+		if !status.WeFollowThem() {
+			slog.Info("Received bookmark from non-followed, ignoring",
+				"actorID", report.Bookmark.ActorID, "bookmarkID", report.Bookmark.ID)
+			return
 		}
 
 		slog.Info("Received bookmark", "actorID", report.Bookmark.ActorID, "bookmarkID", report.Bookmark.ID)
@@ -106,15 +107,20 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.UpdateNoteReport:
-		exists, err := ctrl.RepoRemoteBookmark.Exists(report.Bookmark.ID)
-		if err != nil {
-			slog.Error("Failed to check if bookmark exists", "err", err, "bookmarkID", report.Bookmark.ID)
-			return
-		}
-
-		if !exists {
+		ownerID, err := ctrl.RepoRemoteBookmark.GetActorIDFor(report.Bookmark.ID)
+		if errors.Is(err, sql.ErrNoRows) {
 			// TODO: maybe store them? If so, check follow status.
 			slog.Info("Received update for unknown bookmark, ignoring", "actorID", report.Bookmark.ActorID, "bookmarkID", report.Bookmark.ID)
+			return
+		}
+		if err != nil {
+			slog.Error("Failed to find the author of the updated bookmark",
+				"err", err, "bookmarkID", report.Bookmark.ID)
+			return
+		}
+		if ownerID != report.ActorID {
+			slog.Info("Update of someone else's bookmark, ignoring",
+				"actorID", report.ActorID, "bookmarkID", report.Bookmark.ID, "ownerID", ownerID)
 			return
 		}
 
@@ -161,18 +167,12 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 		slog.Info("Deleted remote bookmark", "actorID", report.ActorID, "bookmarkID", report.BookmarkID)
-		err = ctrl.RepoRemoteBookmark.Delete(rq.Context(), report.BookmarkID)
+		err = ctrl.RepoRemoteBookmark.Delete(rq.Context(), report.BookmarkID, report.ActorID)
 		if err != nil {
 			slog.Error("Failed to delete remote bookmark", "err", err)
 		}
 
 	case apports.UndoAnnounceReport:
-		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
-		if err != nil {
-			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-
 		event := remarkingports.EventLegacyUnremark{
 			ActorID:    report.ActorID,
 			AnnounceID: report.AnnounceID,
@@ -183,12 +183,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.AnnounceReport:
-		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
-		if err != nil {
-			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-
 		event := remarkingports.EventLegacyRemark{
 			ActorID:        report.ActorID,
 			AnnounceID:     report.AnnounceID,
@@ -220,23 +214,11 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.FollowReport:
-		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
-		if err != nil {
-			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-
 		if err := ctrl.SvcFollow.ReceiveFollow(rq.Context(), report); err != nil {
 			slog.Error("Failed to receive Follow", "actorID", report.ActorID, "err", err)
 		}
 
 	case apports.AcceptReport:
-		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
-		if err != nil {
-			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-
 		switch report.Object["type"] {
 		case "Follow":
 			report := apports.FollowReport{
@@ -250,12 +232,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.RejectReport:
-		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
-		if err != nil {
-			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-
 		switch report.Object["type"] {
 		case "Follow":
 			report := apports.FollowReport{
@@ -269,12 +245,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.LikeReport:
-		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
-		if err != nil {
-			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-
 		event := likingports.EventLike{
 			LikeID:        report.ID,
 			ActorID:       report.ActorID,
@@ -290,12 +260,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		}
 
 	case apports.UndoLikeReport:
-		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.Object.ActorID, apports.GetActorsOpts{GetPublicKey: true})
-		if err != nil {
-			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-
 		event := likingports.EventUndoLike{
 			UndoLikeID: report.ID,
 			ActorID:    report.Object.ActorID,

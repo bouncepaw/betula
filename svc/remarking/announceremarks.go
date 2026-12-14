@@ -109,12 +109,12 @@ func (svc *Service) receiveLegacyUnremarkLocal(
 
 	slog.Info("Received legacy unremark",
 		"actorID", event.ActorID, "bookmarkID", localBookmarkID, "remarkURL", event.AnnounceID)
-	return svc.remarkRepo.DeleteRemark(ctx, localBookmarkID, event.AnnounceID)
+	return svc.remarkRepo.DeleteRemark(ctx, localBookmarkID, event.AnnounceID, event.ActorID)
 }
 
 func (svc *Service) receiveLegacyUnremarkRemote(
 	ctx context.Context,
 	event remarkingports.EventLegacyUnremark,
 ) error {
-	return svc.remoteBookmarksRepo.Delete(ctx, event.AnnounceID)
+	return svc.remoteBookmarksRepo.Delete(ctx, event.AnnounceID, event.ActorID)
 }
