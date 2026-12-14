@@ -100,9 +100,10 @@ func (s *Signer) ensureKeys(ctx context.Context) error {
 	return s.setKeys(pem)
 }
 
-func (s *Signer) VerifyRequestSignature(rq *http.Request, content []byte) bool {
+func (s *Signer) VerifyRequestSignature(rq *http.Request, content []byte) (keyOwner string, ok bool) {
 	_, err := httpsig.VerifyRequest(rq, content, func(keyID string) (httpsig.PublicKey, error) {
-		pem, err := s.actors.KeyPemByID(context.Background(), keyID)
+		owner, pem, err := s.actors.PublicKeyByID(rq.Context(), keyID)
+		keyOwner = owner
 		if err != nil {
 			return httpsig.PublicKey{}, err
 		}
@@ -116,7 +117,7 @@ func (s *Signer) VerifyRequestSignature(rq *http.Request, content []byte) bool {
 	})
 	if err != nil {
 		slog.Error("Failed to verify request signature", "uri", rq.URL.RequestURI(), "err", err)
-		return false
+		return "", false
 	}
-	return true
+	return keyOwner, true
 }

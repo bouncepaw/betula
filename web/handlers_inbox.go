@@ -7,6 +7,7 @@
 package web
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -27,7 +28,35 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	report, err := ctrl.Guesser.Guess(data)
+	var activity apports.Dict
+	if err = json.Unmarshal(data, &activity); err != nil {
+		slog.Error("Failed to decode incoming activity", "err", err)
+		http.Error(w, "Failed to decode activity", http.StatusBadRequest)
+		return
+	}
+
+	actorID := apports.ActorID(activity)
+	if actorID == "" {
+		http.Error(w, "Activity has no actor", http.StatusBadRequest)
+		return
+	}
+	if _, err = ctrl.ActivityPub.ActorByID(rq.Context(), actorID, apports.GetActorsOpts{GetPublicKey: true}); err != nil {
+		slog.Error("Failed to fetch actor", "actorID", actorID, "err", err)
+		http.Error(w, "Failed to fetch actor", http.StatusBadRequest)
+		return
+	}
+	keyOwner, signedOK := ctrl.Signer.VerifyRequestSignature(rq, data)
+	if !signedOK {
+		http.Error(w, "Failed to verify signature", http.StatusBadRequest)
+		return
+	}
+	if keyOwner != actorID {
+		slog.Error("Activity signed with someone else's key", "actorID", actorID, "keyOwner", keyOwner)
+		http.Error(w, "Signature does not belong to the actor", http.StatusBadRequest)
+		return
+	}
+
+	report, err := ctrl.Guesser.Guess(activity, data)
 	if err != nil {
 		slog.Error("Failed to parse incoming activity", "err", err)
 		return
@@ -119,18 +148,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			// no return
 		}
 
-		if !bxerr.Among(err, remarkingports.ErrNotRemark, remarkingports.ErrRemarkOfRemote) {
-			_, err = ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
-			if err != nil {
-				slog.Error("Failed to fetch actor", "err", err)
-				return
-			}
-			if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
-				slog.Error("Failed to verify signature", "actorID", report.ActorID)
-				return
-			}
-		}
-
 		ownerID, err := ctrl.RepoRemoteBookmark.GetActorIDFor(report.BookmarkID)
 		if err != nil {
 			slog.Error("Failed to find the author of the deleted bookmark",
@@ -155,10 +172,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
-			slog.Error("Failed to verify signature", "actorID", report.ActorID)
-			return
-		}
 
 		event := remarkingports.EventLegacyUnremark{
 			ActorID:    report.ActorID,
@@ -173,10 +186,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
-			slog.Error("Failed to verify signature", "actorID", report.ActorID)
 			return
 		}
 
@@ -216,10 +225,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
-			slog.Error("Failed to verify signature", "actorID", report.ActorID)
-			return
-		}
 
 		if err := ctrl.SvcFollow.ReceiveFollow(rq.Context(), report); err != nil {
 			slog.Error("Failed to receive Follow", "actorID", report.ActorID, "err", err)
@@ -229,10 +234,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
-			slog.Error("Failed to verify signature", "actorID", report.ActorID)
 			return
 		}
 
@@ -254,10 +255,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 			slog.Error("Failed to fetch actor", "err", err)
 			return
 		}
-		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
-			slog.Error("Failed to verify signature", "actorID", report.ActorID)
-			return
-		}
 
 		switch report.Object["type"] {
 		case "Follow":
@@ -275,10 +272,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
-			slog.Error("Failed to verify signature", "actorID", report.ActorID)
 			return
 		}
 
@@ -300,10 +293,6 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		_, err := ctrl.ActivityPub.ActorByID(rq.Context(), report.Object.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to fetch actor", "err", err)
-			return
-		}
-		if signedOK := ctrl.Signer.VerifyRequestSignature(rq, data); !signedOK {
-			slog.Error("Failed to verify signature", "actorID", report.Object.ActorID)
 			return
 		}
 

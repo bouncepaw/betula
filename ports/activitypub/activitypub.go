@@ -71,9 +71,9 @@ type (
 		// ActorByAcct returns the cached actor with the given handle, or
 		// sql.ErrNoRows if there is none.
 		ActorByAcct(ctx context.Context, user, host string) (types.Actor, error)
-		// KeyPemByID returns the public key PEM for the given key ID, or an
-		// empty string if there is none.
-		KeyPemByID(ctx context.Context, keyID string) (string, error)
+		// PublicKeyByID returns the owner and the PEM of the public key with the given ID,
+		// or empty strings if there is none.
+		PublicKeyByID(ctx context.Context, keyID string) (owner, pem string, err error)
 
 		AddFollower(ctx context.Context, id string) error
 		RemoveFollower(ctx context.Context, id string) error
@@ -112,7 +112,19 @@ type (
 		// SignRequest signs the request.
 		SignRequest(rq *http.Request, content []byte)
 		PublicKey() string
-		// VerifyRequestSignature returns true if the request has correct signature. This function makes HTTP requests on your behalf to retrieve the public key.
-		VerifyRequestSignature(rq *http.Request, content []byte) bool
+		// VerifyRequestSignature checks the request's signature against a known public key.
+		// If the signature is correct, it returns the ID of the key's owner and true.
+		VerifyRequestSignature(rq *http.Request, content []byte) (keyOwner string, ok bool)
 	}
 )
+
+func ActorID(activity Dict) string {
+	switch actor := activity["actor"].(type) {
+	case string:
+		return actor
+	case Dict:
+		id, _ := actor["id"].(string)
+		return id
+	}
+	return ""
+}

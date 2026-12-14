@@ -481,7 +481,7 @@ func postFediSearchAPI(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	if ok := ctrl.Signer.VerifyRequestSignature(rq, data); !ok {
+	if _, ok := ctrl.Signer.VerifyRequestSignature(rq, data); !ok {
 		slog.Warn("Failed to verify signature for fedisearch request")
 		http.Error(w, "Failed to verify signature", http.StatusUnauthorized)
 		return

@@ -21,7 +21,7 @@ func readParseGuess(t *testing.T, fileName string) (any, []byte) {
 	bs, err := io.ReadAll(f)
 	be.Err(t, err, nil)
 
-	report, err := testGuesser.Guess(bs)
+	report, err := guessJSON(t, bs)
 	be.Err(t, err, nil)
 
 	return report, bs

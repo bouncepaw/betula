@@ -51,9 +51,13 @@ func (g *Guesser) guessUndo(activity apports.Dict) (any, error) {
 		return nil, ErrNoObject
 	}
 
+	if objectMap["type"] != "Announce" && getIDSomehow(objectMap, "actor") != getIDSomehow(activity, "actor") {
+		return nil, ErrActorMismatch
+	}
+
 	switch objectMap["type"] {
 	case "Announce":
-		return g.announceParser.GuessUndoAnnounce(objectMap)
+		return g.announceParser.GuessUndoAnnounce(activity, objectMap)
 	case "Follow":
 		return g.followParser.GuessUndoFollow(objectMap)
 	case "Like":
@@ -63,21 +67,14 @@ func (g *Guesser) guessUndo(activity apports.Dict) (any, error) {
 	}
 }
 
-func (g *Guesser) Guess(raw []byte) (report any, err error) {
-	var (
-		activity = apports.Dict{
-			"original activity": raw,
-		}
-		val any
-		ok  bool
-	)
-	if err = json.Unmarshal(raw, &activity); err != nil {
-		return nil, err
-	}
+func (g *Guesser) Guess(activity apports.Dict, raw []byte) (report any, err error) {
+	activity["original activity"] = raw
 
-	if val, ok = activity["type"]; !ok {
+	val, ok := activity["type"]
+	if !ok {
 		return nil, ErrNoType
 	}
+
 	switch v := val.(type) {
 	case string:
 		// Special case

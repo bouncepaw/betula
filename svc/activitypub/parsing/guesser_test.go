@@ -8,7 +8,7 @@ package parsing
 
 import (
 	"embed"
-	"errors"
+	"encoding/json"
 	"reflect"
 	"testing"
 
@@ -96,8 +96,6 @@ const jsonSallyOffered = `
   "object": "http://example.org/foo"
 }`
 
-const badJson = `Laika`
-
 var table = []struct {
 	json   string
 	err    error
@@ -110,14 +108,22 @@ var table = []struct {
 	}},
 	{jsonNoId, ErrNoId, nil},
 	{jsonBadId, ErrNoId, nil},
-	{badJson, errors.New("invalid character 'L' looking for beginning of value"), nil},
 	{jsonSallyOffered, ErrUnknownType, nil},
 	// one might want to write many more tests
 }
 
+func guessJSON(t *testing.T, raw []byte) (any, error) {
+	t.Helper()
+	var activity apports.Dict
+	if err := json.Unmarshal(raw, &activity); err != nil {
+		t.Fatalf("failed to decode activity: %v", err)
+	}
+	return testGuesser.Guess(activity, raw)
+}
+
 func TestGuess(t *testing.T) {
 	for _, test := range table {
-		report, err := testGuesser.Guess([]byte(test.json))
+		report, err := guessJSON(t, []byte(test.json))
 		be.True(t, !(test.err != nil && err.Error() != test.err.Error()))
 		if report == nil && test.report == nil {
 			continue

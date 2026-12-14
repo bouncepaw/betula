@@ -45,11 +45,11 @@ func (p *FollowParser) GuessAccept(activity apports.Dict) (any, error) {
 	if report.ObjectID == "" {
 		return nil, ErrNoObject
 	}
-	if obj, ok := activity["object"]; ok {
-		switch v := obj.(type) {
-		case apports.Dict:
-			report.Object = v
+	if obj, ok := activity["object"].(apports.Dict); ok {
+		if getIDSomehow(obj, "object") != report.ActorID {
+			return nil, ErrActorMismatch
 		}
+		report.Object = obj
 	}
 
 	return report, nil
@@ -66,11 +66,11 @@ func (p *FollowParser) GuessReject(activity apports.Dict) (any, error) {
 	if report.ObjectID == "" {
 		return nil, ErrNoObject
 	}
-	if obj, ok := activity["object"]; ok {
-		switch v := obj.(type) {
-		case apports.Dict:
-			report.Object = v
+	if obj, ok := activity["object"].(apports.Dict); ok {
+		if getIDSomehow(obj, "object") != report.ActorID {
+			return nil, ErrActorMismatch
 		}
+		report.Object = obj
 	}
 
 	return report, nil

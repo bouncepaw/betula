@@ -15,6 +15,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -122,14 +123,24 @@ func (ap *ActivityPub) KnowsRemoteBookmark(remoteBookmarkID string) (bool, error
 
 func (ap *ActivityPub) LocalBookmarkIDFromActivityPubID(id string) (int, error) {
 	siteURL := ap.settings().SiteURL
-	if !strings.HasPrefix(id, siteURL) {
-		return 0, fmt.Errorf("url %s does not start with our address %s: %w",
-			id, siteURL, apports.ErrNotLocal)
+	site, err := url.Parse(siteURL)
+	if err != nil {
+		return 0, fmt.Errorf("failed to parse our address %s: %w", siteURL, err)
+	}
+	u, err := url.Parse(id)
+	if err != nil || u.Scheme != site.Scheme || u.Host != site.Host {
+		return 0, fmt.Errorf("url %s is not on our address %s: %w", id, siteURL, apports.ErrNotLocal)
 	}
 
-	parts := strings.Split(id, "/")
-	lastPart := parts[len(parts)-1]
-	return strconv.Atoi(lastPart)
+	rest, ok := strings.CutPrefix(u.Path, strings.TrimSuffix(site.Path, "/")+"/")
+	if !ok || u.RawQuery != "" || u.Fragment != "" {
+		return 0, fmt.Errorf("url %s is not a bookmark of ours", id)
+	}
+	bookmarkID, err := strconv.Atoi(rest)
+	if err != nil || bookmarkID <= 0 {
+		return 0, fmt.Errorf("url %s is not a bookmark of ours", id)
+	}
+	return bookmarkID, nil
 }
 
 func (ap *ActivityPub) ActorByID(

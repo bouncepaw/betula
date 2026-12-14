@@ -183,13 +183,12 @@ limit 1`, user, host).Scan(
 	return actor, err
 }
 
-func (repo *ActorRepo) KeyPemByID(ctx context.Context, keyID string) (string, error) {
-	var pem string
-	err := db.QueryRowContext(ctx, `select PublicKeyPEM from PublicKeys where ID = ?`, keyID).Scan(&pem)
+func (repo *ActorRepo) PublicKeyByID(ctx context.Context, keyID string) (owner, pem string, err error) {
+	err = db.QueryRowContext(ctx, `select Owner, PublicKeyPEM from PublicKeys where ID = ?`, keyID).Scan(&owner, &pem)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+		return "", "", nil
 	}
-	return pem, err
+	return owner, pem, err
 }
 
 func (repo *ActorRepo) AddFollower(ctx context.Context, id string) error {

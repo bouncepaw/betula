@@ -48,6 +48,15 @@ func (ap *ActivityPub) dereferenceActorID(actorID string) (types.Actor, error) {
 		return types.Actor{}, fmt.Errorf("failed to request actor: %w", err)
 	}
 
+	switch {
+	case a.ID != actorID:
+		return types.Actor{}, fmt.Errorf("actor fetched from %s has id %s", actorID, a.ID)
+	case a.PublicKey.Owner != a.ID:
+		return types.Actor{}, fmt.Errorf("key of actor %s is owned by %s", a.ID, a.PublicKey.Owner)
+	case !bxstr.SameHost(a.PublicKey.ID, a.ID):
+		return types.Actor{}, fmt.Errorf("key %s of actor %s is on another host", a.PublicKey.ID, a.ID)
+	}
+
 	a.Domain = bxstr.MustParseURL(actorID).Host
 	if !a.Valid() {
 		ap.logger.Error("Invalid actor dereferenced",

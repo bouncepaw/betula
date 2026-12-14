@@ -24,7 +24,7 @@ func TestGuessCreateNote(t *testing.T) {
 		panic(err)
 	}
 
-	report, err := testGuesser.Guess(raw)
+	report, err := guessJSON(t, raw)
 	be.Err(t, err, nil)
 	r, ok := report.(apports.CreateNoteReport)
 	be.True(t, ok)

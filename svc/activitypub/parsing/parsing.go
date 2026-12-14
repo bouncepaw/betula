@@ -9,7 +9,7 @@
 package parsing
 
 import (
-	"errors"
+	"fmt"
 	"time"
 
 	"git.sr.ht/~bouncepaw/betula/pkg/bxstr"
@@ -18,15 +18,16 @@ import (
 )
 
 var (
-	ErrNoType       = errors.New("type absent or invalid")
-	ErrUnknownType  = errors.New("unknown activity type")
-	ErrNotNote      = errors.New("not a Note")
-	ErrEmptyField   = errors.New("empty field")
-	ErrHostMismatch = errors.New("host mismatch")
-	ErrNoObject     = errors.New("object absent or invalid")
-	ErrNoActor      = errors.New("actor absent or invalid")
-	ErrNoId         = errors.New("id absent or invalid")
-	ErrNotBookmark  = errors.New("not a bookmark")
+	ErrNoType        = fmt.Errorf("type absent or invalid")
+	ErrUnknownType   = fmt.Errorf("unknown activity type")
+	ErrNotNote       = fmt.Errorf("not a Note")
+	ErrEmptyField    = fmt.Errorf("empty field")
+	ErrHostMismatch  = fmt.Errorf("host mismatch")
+	ErrNoObject      = fmt.Errorf("object absent or invalid")
+	ErrNoActor       = fmt.Errorf("actor absent or invalid")
+	ErrNoId          = fmt.Errorf("id absent or invalid")
+	ErrNotBookmark   = fmt.Errorf("not a bookmark")
+	ErrActorMismatch = fmt.Errorf("actor mismatch")
 )
 
 func getIDSomehow(activity apports.Dict, field string) string {
@@ -41,18 +42,12 @@ func getIDSomehow(activity apports.Dict, field string) string {
 		}
 		return ""
 	}
-	for k, v := range m.(apports.Dict) {
-		if k != "id" {
-			continue
-		}
-		switch v := v.(type) {
-		case string:
-			return v
-		default:
-			return ""
-		}
+	dict, ok := m.(apports.Dict)
+	if !ok {
+		return ""
 	}
-	return ""
+	id, _ := dict["id"].(string)
+	return id
 }
 
 func getTime(object apports.Dict, field string) string {

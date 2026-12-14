@@ -146,6 +146,9 @@ func (p *NoteParser) GuessCreateNote(activity apports.Dict) (report any, err err
 	if err != nil {
 		return nil, err
 	}
+	if bookmark.ActorID != getIDSomehow(activity, "actor") {
+		return nil, ErrActorMismatch
+	}
 	bookmark.Activity = activity["original activity"].([]byte)
 
 	cnr := apports.CreateNoteReport{
@@ -174,6 +177,9 @@ func (p *NoteParser) GuessUpdateNote(activity apports.Dict) (report any, err err
 	bookmark, err := p.BookmarkFromNote(object)
 	if err != nil {
 		return nil, err
+	}
+	if bookmark.ActorID != getIDSomehow(activity, "actor") {
+		return nil, ErrActorMismatch
 	}
 	bookmark.Activity = activity["original activity"].([]byte)
 

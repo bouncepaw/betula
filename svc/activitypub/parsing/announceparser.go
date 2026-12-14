@@ -37,22 +37,20 @@ func (p *AnnounceParser) GuessAnnounce(activity apports.Dict) (any, error) {
 	return report, nil
 }
 
-func (p *AnnounceParser) GuessUndoAnnounce(object apports.Dict) (any, error) {
-	var report apports.UndoAnnounceReport
-	switch remark := object["id"].(type) {
-	case string:
-		report.AnnounceID = remark
+func (p *AnnounceParser) GuessUndoAnnounce(activity, object apports.Dict) (any, error) {
+	report := apports.UndoAnnounceReport{
+		ActorID:    getIDSomehow(activity, "actor"),
+		AnnounceID: getIDSomehow(object, "id"),
+		ObjectID:   getIDSomehow(object, "object"),
 	}
-	switch original := object["object"].(type) {
-	case string:
-		report.ObjectID = original
-	}
-	switch actor := object["actor"].(type) {
-	case apports.Dict:
-		switch username := actor["preferredUsername"].(type) {
-		case string:
-			report.ActorID = username
-		}
+
+	switch {
+	case report.ActorID == "":
+		return nil, ErrNoActor
+	case !bxstr.IsValidURL(report.AnnounceID):
+		return nil, ErrNoId
+	case !bxstr.SameHost(report.ActorID, report.AnnounceID):
+		return nil, ErrHostMismatch
 	}
 	return report, nil
 }

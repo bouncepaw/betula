@@ -10,7 +10,7 @@ import (
 
 type (
 	Guesser interface {
-		Guess(raw []byte) (any, error)
+		Guess(activity Dict, raw []byte) (any, error)
 	}
 
 	NoteParser interface {
@@ -34,6 +34,6 @@ type (
 
 	AnnounceParser interface {
 		GuessAnnounce(activity Dict) (any, error)
-		GuessUndoAnnounce(object Dict) (any, error)
+		GuessUndoAnnounce(activity, object Dict) (any, error)
 	}
 )
