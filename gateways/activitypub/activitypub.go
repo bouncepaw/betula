@@ -108,9 +108,7 @@ func (ap *ActivityPub) AuthorOfRemoteBookmark(remoteBookmarkID string) (apports.
 		return nil, err
 	}
 
-	return ap.ActorByID(context.Background(), actorID, apports.GetActorsOpts{
-		GetPublicKey: true,
-	})
+	return ap.ActorByID(context.Background(), actorID)
 }
 
 func (ap *ActivityPub) KnowsRemoteBookmark(remoteBookmarkID string) (bool, error) {
@@ -146,9 +144,8 @@ func (ap *ActivityPub) LocalBookmarkIDFromActivityPubID(id string) (int, error) 
 func (ap *ActivityPub) ActorByID(
 	ctx context.Context,
 	actorID string,
-	opts apports.GetActorsOpts,
 ) (apports.Actor, error) {
-	actorDTO, err := ap.actorRepo.GetActorByID(ctx, actorID, opts)
+	actorDTO, err := ap.actorRepo.GetActorByID(ctx, actorID)
 	if err == nil {
 		return ap.newActor(actorDTO), nil
 	}

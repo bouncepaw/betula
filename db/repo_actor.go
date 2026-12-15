@@ -27,21 +27,7 @@ func NewActorRepo() *ActorRepo {
 	return &ActorRepo{}
 }
 
-func (repo *ActorRepo) GetActorByID(
-	ctx context.Context,
-	id string,
-	opts apports.GetActorsOpts,
-) (types.Actor, error) {
-	if opts.GetPublicKey {
-		return repo.getActorByIDWithKey(ctx, id)
-	}
-	return repo.getActorByIDWithoutKey(ctx, id)
-}
-
-func (repo *ActorRepo) getActorByIDWithKey(
-	ctx context.Context,
-	id string,
-) (types.Actor, error) {
+func (repo *ActorRepo) GetActorByID(ctx context.Context, id string) (types.Actor, error) {
 	row := db.QueryRowContext(ctx, `
 select Actors.ID, PreferredUsername, Inbox, DisplayedName, Summary, Domain, PublicKeyPEM
 from Actors
@@ -51,21 +37,6 @@ limit 1`, id)
 
 	var actor types.Actor
 	err := row.Scan(&actor.ID, &actor.PreferredUsername, &actor.Inbox, &actor.DisplayedName, &actor.Summary, &actor.Domain, &actor.PublicKey.PublicKeyPEM)
-	return actor, err
-}
-
-func (repo *ActorRepo) getActorByIDWithoutKey(
-	ctx context.Context,
-	id string,
-) (types.Actor, error) {
-	row := db.QueryRowContext(ctx, `
-select Actors.ID, PreferredUsername, Inbox, DisplayedName, Summary, Domain
-from Actors
-where Actors.ID = ?
-limit 1`, id)
-
-	var actor types.Actor
-	err := row.Scan(&actor.ID, &actor.PreferredUsername, &actor.Inbox, &actor.DisplayedName, &actor.Summary, &actor.Domain)
 	return actor, err
 }
 
@@ -121,37 +92,30 @@ values
 
 func (repo *ActorRepo) GetFollowers(ctx context.Context) ([]types.Actor, error) {
 	rows, err := db.QueryContext(ctx, `
-		select ActorID, PreferredUsername, Inbox, DisplayedName, Summary, Domain, PublicKeyPEM
-		from Followers
-		join Actors on ActorID = Actors.ID
-		join PublicKeys on Owner = ActorID
-`)
+select Actors.ID, PreferredUsername, Inbox, DisplayedName, Summary, Domain, PublicKeyPEM,
+	Following.AcceptedStatus, 1
+from Followers
+join Actors on Followers.ActorID = Actors.ID
+join PublicKeys on Owner = Actors.ID
+left join Following on Following.ActorID = Actors.ID`)
 	if err != nil {
 		return nil, err
 	}
-
-	actors, err := scanActorsWithKey(rows)
-	if err != nil {
-		return nil, err
-	}
-	return repo.withSubscriptionStati(ctx, actors)
+	return scanActorsWithStatus(rows)
 }
 
 func (repo *ActorRepo) GetFollowing(ctx context.Context) ([]types.Actor, error) {
 	rows, err := db.QueryContext(ctx, `
-select ActorID, PreferredUsername, Inbox, DisplayedName, Summary, Domain, PublicKeyPEM
+select Actors.ID, PreferredUsername, Inbox, DisplayedName, Summary, Domain, PublicKeyPEM,
+	Following.AcceptedStatus, Followers.ActorID is not null
 from Following
-join Actors on ActorID = Actors.ID
-join PublicKeys on Owner = ActorID;`)
+join Actors on Following.ActorID = Actors.ID
+join PublicKeys on Owner = Actors.ID
+left join Followers on Followers.ActorID = Actors.ID`)
 	if err != nil {
 		return nil, err
 	}
-
-	actors, err := scanActorsWithKey(rows)
-	if err != nil {
-		return nil, err
-	}
-	return repo.withSubscriptionStati(ctx, actors)
+	return scanActorsWithStatus(rows)
 }
 
 func (repo *ActorRepo) GetMutuals(ctx context.Context) ([]types.Actor, error) {
@@ -242,22 +206,26 @@ left join Followers fr on fr.ActorID = ?`, id, id).Scan(&followingStatus, &theyF
 		return types.SubscriptionNone, err
 	}
 
+	return subscriptionRelation(followingStatus, theyFollow), nil
+}
+
+func subscriptionRelation(followingStatus sql.NullInt64, theyFollow bool) types.SubscriptionRelation {
 	iFollow := followingStatus.Valid
 	pending := iFollow && followingStatus.Int64 == 0
 
 	switch {
 	case pending && theyFollow:
-		return types.SubscriptionPendingMutual, nil
+		return types.SubscriptionPendingMutual
 	case pending:
-		return types.SubscriptionPending, nil
+		return types.SubscriptionPending
 	case iFollow && theyFollow:
-		return types.SubscriptionMutual, nil
+		return types.SubscriptionMutual
 	case iFollow:
-		return types.SubscriptionIFollow, nil
+		return types.SubscriptionIFollow
 	case theyFollow:
-		return types.SubscriptionTheyFollow, nil
+		return types.SubscriptionTheyFollow
 	default:
-		return types.SubscriptionNone, nil
+		return types.SubscriptionNone
 	}
 }
 
@@ -277,16 +245,21 @@ func scanActorsWithKey(rows *sql.Rows) ([]types.Actor, error) {
 	return actors, rows.Err()
 }
 
-func (repo *ActorRepo) withSubscriptionStati(
-	ctx context.Context,
-	actors []types.Actor,
-) ([]types.Actor, error) {
-	var err error
-	for i, actor := range actors {
-		actors[i].SubscriptionStatus, err = repo.SubscriptionStatus(ctx, actor.ID)
-		if err != nil {
+func scanActorsWithStatus(rows *sql.Rows) ([]types.Actor, error) {
+	defer rows.Close()
+
+	var actors []types.Actor
+	for rows.Next() {
+		var (
+			a               types.Actor
+			followingStatus sql.NullInt64
+			theyFollow      bool
+		)
+		if err := rows.Scan(&a.ID, &a.PreferredUsername, &a.Inbox, &a.DisplayedName, &a.Summary, &a.Domain, &a.PublicKey.PublicKeyPEM, &followingStatus, &theyFollow); err != nil {
 			return nil, err
 		}
+		a.SubscriptionStatus = subscriptionRelation(followingStatus, theyFollow)
+		actors = append(actors, a)
 	}
-	return actors, nil
+	return actors, rows.Err()
 }

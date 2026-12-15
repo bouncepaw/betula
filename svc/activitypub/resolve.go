@@ -55,8 +55,6 @@ func (svc *ActorResolver) ResolveActor(
 
 func (svc *ActorResolver) resolveActor2Methods(ctx context.Context, input string) (apports.Actor, error) {
 	input = strings.TrimSpace(input)
-	opts := apports.GetActorsOpts{GetPublicKey: true}
-
 	if acct, ok := webFingerAcct(input); ok {
 		id, err := svc.webfinger.DereferenceAcct(acct)
 		if err != nil {
@@ -65,10 +63,10 @@ func (svc *ActorResolver) resolveActor2Methods(ctx context.Context, input string
 		if id == "" {
 			return nil, fmt.Errorf("no ActivityPub actor found for %s", input)
 		}
-		return svc.activityPub.ActorByID(ctx, id, opts)
+		return svc.activityPub.ActorByID(ctx, id)
 	}
 
-	return svc.activityPub.ActorByID(ctx, input, opts)
+	return svc.activityPub.ActorByID(ctx, input)
 }
 
 func (svc *ActorResolver) resolveActor3Methods(ctx context.Context, input string) (apports.Actor, error) {
@@ -92,7 +90,7 @@ func (svc *ActorResolver) resolveActor3Methods(ctx context.Context, input string
 		}
 		href := alt.ResolveHref(input)
 		slog.Info("Found ActivityPub alternate link", "input", input, "href", href)
-		return svc.activityPub.ActorByID(ctx, href, apports.GetActorsOpts{GetPublicKey: true})
+		return svc.activityPub.ActorByID(ctx, href)
 	}
 	return nil, fmt.Errorf("no ActivityPub actor link found at %s: %w", input, err)
 }
@@ -115,11 +113,10 @@ func (svc *ActorResolver) ActorByAcct(ctx context.Context, user, host string) (t
 		return types.Actor{}, fmt.Errorf("no ActivityPub actor found for %s", acct)
 	}
 
-	opts := apports.GetActorsOpts{GetPublicKey: true}
-	if _, err = svc.activityPub.ActorByID(ctx, id, opts); err != nil {
+	if _, err = svc.activityPub.ActorByID(ctx, id); err != nil {
 		return types.Actor{}, err
 	}
-	return svc.actorRepo.GetActorByID(ctx, id, opts)
+	return svc.actorRepo.GetActorByID(ctx, id)
 }
 
 func webFingerAcct(input string) (acct webfingerports.Acct, ok bool) {

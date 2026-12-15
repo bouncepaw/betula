@@ -126,7 +126,7 @@ func (svc *Service) authorsFor(
 			continue
 		}
 
-		actor, err := svc.activityPub.ActorByID(ctx, rb.ActorID, apports.GetActorsOpts{GetPublicKey: true})
+		actor, err := svc.activityPub.ActorByID(ctx, rb.ActorID)
 		if err != nil {
 			slog.Error("Failed to find actor when gathering remote bookmark authors",
 				"actorID", rb.ActorID, "err", err)

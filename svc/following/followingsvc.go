@@ -111,7 +111,7 @@ func (svc *Service) ReceiveFollow(ctx context.Context, event followingports.Even
 		return fmt.Errorf("invalid actor ID %q", event.ActorID)
 	}
 
-	actor, err := svc.activityPub.ActorByID(ctx, event.ActorID, apports.GetActorsOpts{})
+	actor, err := svc.activityPub.ActorByID(ctx, event.ActorID)
 	if err != nil {
 		return fmt.Errorf("failed to get actor %s: %w", event.ActorID, err)
 	}

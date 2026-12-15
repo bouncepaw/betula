@@ -48,7 +48,7 @@ func postInbox(w http.ResponseWriter, rq *http.Request) {
 		http.Error(w, "Activity has no actor", http.StatusBadRequest)
 		return
 	}
-	if _, err = ctrl.ActivityPub.ActorByID(rq.Context(), actorID, apports.GetActorsOpts{GetPublicKey: true}); err != nil {
+	if _, err = ctrl.ActivityPub.ActorByID(rq.Context(), actorID); err != nil {
 		slog.Error("Failed to fetch actor", "actorID", actorID, "err", err)
 		http.Error(w, "Failed to fetch actor", http.StatusBadRequest)
 		return

@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"git.sr.ht/~bouncepaw/betula/pkg/myco"
-	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	settingsports "git.sr.ht/~bouncepaw/betula/ports/settings"
 	remotebookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/remotebookmarks"
 	"git.sr.ht/~bouncepaw/betula/types"
@@ -161,8 +160,7 @@ var funcMapForBookmarks = template.FuncMap{
 	},
 	"originalAuthor": func(id string) template.HTML {
 		if u, err := url.Parse(id); err == nil && u.IsAbs() {
-			actor, err := ctrl.RepoActor.GetActorByID(
-				context.Background(), id, apports.GetActorsOpts{})
+			actor, err := ctrl.RepoActor.GetActorByID(context.Background(), id)
 			return types.RenderedAuthorLink(id, actor, err == nil)
 		}
 		return types.RenderedAuthorLink(id, types.Actor{}, false)

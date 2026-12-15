@@ -15,7 +15,6 @@ import (
 	"html/template"
 	"log/slog"
 
-	apports "git.sr.ht/~bouncepaw/betula/ports/activitypub"
 	remotebookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/remotebookmarks"
 	"git.sr.ht/~bouncepaw/betula/types"
 	notiftypes "git.sr.ht/~bouncepaw/betula/types/notif"
@@ -34,7 +33,7 @@ func renderNotification(notif notiftypes.Notification) template.HTML {
 // TODO: Might introduce caching in the future, maybe.
 
 func renderAuthor(actorID string) (template.HTML, error) {
-	actor, err := ctrl.RepoActor.GetActorByID(context.Background(), actorID, apports.GetActorsOpts{})
+	actor, err := ctrl.RepoActor.GetActorByID(context.Background(), actorID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", err
 	}

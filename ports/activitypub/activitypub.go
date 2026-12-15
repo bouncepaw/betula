@@ -24,7 +24,7 @@ type (
 		KnowsRemoteBookmark(remoteBookmarkID string) (bool, error)
 		AuthorOfRemoteBookmark(remoteBookmarkID string) (Actor, error)
 		LocalBookmarkIDFromActivityPubID(id string) (int, error)
-		ActorByID(ctx context.Context, actorID string, opts GetActorsOpts) (Actor, error)
+		ActorByID(ctx context.Context, actorID string) (Actor, error)
 		BroadcastToFollowers(ctx context.Context, activity []byte) error
 		RefetchAllActors(ctx context.Context) error
 		DerefRemoteBookmark(ctx context.Context, id string) (types.RemoteBookmark, error)
@@ -62,7 +62,7 @@ type (
 
 	//nolint:interfacebloat // Forgive me... It's not forever...
 	ActorRepository interface {
-		GetActorByID(ctx context.Context, id string, opts GetActorsOpts) (types.Actor, error)
+		GetActorByID(ctx context.Context, id string) (types.Actor, error)
 		StoreActor(ctx context.Context, actor types.Actor) error
 		GetFollowers(context.Context) ([]types.Actor, error)
 		GetFollowing(context.Context) ([]types.Actor, error)
@@ -87,11 +87,6 @@ type (
 
 		SubscriptionStatus(ctx context.Context, id string) (types.SubscriptionRelation, error)
 	}
-	GetActorsOpts struct {
-		GetPublicKey bool
-		// FIXME: remove this thing, always get the key.
-	}
-
 	Dict = map[string]any
 	//nolint:interfacebloat // This is probably forever.
 	Assembly interface {

@@ -6,6 +6,7 @@
 package db
 
 import (
+	"database/sql"
 	"testing"
 
 	"github.com/nalgeon/be"
@@ -138,4 +139,78 @@ func TestSubscriptionStatus(t *testing.T) {
 			be.Equal(t, got, tt.want)
 		})
 	}
+}
+func TestFollowListsCarrySubscriptionStatus(t *testing.T) {
+	InitInMemoryDB()
+	ctx := t.Context()
+	repo := NewActorRepo()
+
+	pending := validActor("https://example.com/pending", "pending")
+	mutual := validActor("https://example.com/mutual", "mutual")
+	follower := validActor("https://example.com/follower", "follower")
+	pendingMutual := validActor("https://example.com/pendingmutual", "pendingmutual")
+	for _, a := range []types.Actor{pending, mutual, follower, pendingMutual} {
+		be.Err(t, repo.StoreActor(ctx, a), nil)
+	}
+
+	be.Err(t, repo.AddPendingFollowing(ctx, pending.ID), nil)
+	be.Err(t, repo.AddPendingFollowing(ctx, mutual.ID), nil)
+	be.Err(t, repo.MarkAsSurelyFollowing(ctx, mutual.ID), nil)
+	be.Err(t, repo.AddFollower(ctx, mutual.ID), nil)
+	be.Err(t, repo.AddFollower(ctx, follower.ID), nil)
+	be.Err(t, repo.AddPendingFollowing(ctx, pendingMutual.ID), nil)
+	be.Err(t, repo.AddFollower(ctx, pendingMutual.ID), nil)
+
+	statuses := func(actors []types.Actor) map[string]types.SubscriptionRelation {
+		m := make(map[string]types.SubscriptionRelation, len(actors))
+		for _, a := range actors {
+			be.Equal(t, a.PublicKey.PublicKeyPEM, "PEM")
+			m[a.ID] = a.SubscriptionStatus
+		}
+		return m
+	}
+
+	following, err := repo.GetFollowing(ctx)
+	be.Err(t, err, nil)
+	be.Equal(t, statuses(following), map[string]types.SubscriptionRelation{
+		pending.ID:       types.SubscriptionPending,
+		mutual.ID:        types.SubscriptionMutual,
+		pendingMutual.ID: types.SubscriptionPendingMutual,
+	})
+
+	followers, err := repo.GetFollowers(ctx)
+	be.Err(t, err, nil)
+	be.Equal(t, statuses(followers), map[string]types.SubscriptionRelation{
+		mutual.ID:        types.SubscriptionMutual,
+		follower.ID:      types.SubscriptionTheyFollow,
+		pendingMutual.ID: types.SubscriptionPendingMutual,
+	})
+
+	for _, a := range following {
+		want, err := repo.SubscriptionStatus(ctx, a.ID)
+		be.Err(t, err, nil)
+		be.Equal(t, a.SubscriptionStatus, want)
+	}
+}
+
+func TestGetActorByID(t *testing.T) {
+	InitInMemoryDB()
+	ctx := t.Context()
+	repo := NewActorRepo()
+
+	a := validActor("https://example.com/actor", "actor")
+	be.Err(t, repo.StoreActor(ctx, a), nil)
+	got, err := repo.GetActorByID(ctx, a.ID)
+	be.Err(t, err, nil)
+	be.Equal(t, got.PreferredUsername, "actor")
+	be.Equal(t, got.PublicKey.PublicKeyPEM, "PEM")
+
+	odd := validActor("https://example.com/odd", "odd")
+	odd.PublicKey.Owner = "https://example.com/someone-else"
+	be.True(t, repo.StoreActor(ctx, odd) != nil)
+	_, err = repo.GetActorByID(ctx, odd.ID)
+	be.Err(t, err, sql.ErrNoRows)
+
+	_, err = repo.GetActorByID(ctx, "https://example.com/nobody")
+	be.Err(t, err, sql.ErrNoRows)
 }

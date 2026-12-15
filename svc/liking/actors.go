@@ -21,9 +21,7 @@ func (svc *Service) ActorsThatLiked(
 
 	actors := make([]apports.Actor, len(actorIDs))
 	for i, actorID := range actorIDs {
-		actors[i], err = svc.activityPub.ActorByID(ctx, actorID, apports.GetActorsOpts{
-			GetPublicKey: false,
-		})
+		actors[i], err = svc.activityPub.ActorByID(ctx, actorID)
 		if err != nil {
 			return nil, false, err
 		}

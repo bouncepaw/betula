@@ -43,9 +43,9 @@ type Actor struct {
 }
 
 func (a Actor) Valid() bool {
-	urlsOK := bxstr.IsValidURL(a.ID) && bxstr.IsValidURL(a.Inbox) && bxstr.IsValidURL(a.PublicKey.Owner)
+	urlsOK := bxstr.IsValidURL(a.ID) && bxstr.IsValidURL(a.Inbox)
 	nonEmpty := a.PreferredUsername != "" && a.PublicKey.PublicKeyPEM != "" && a.Domain != ""
-	return urlsOK && nonEmpty
+	return urlsOK && nonEmpty && a.PublicKey.Owner == a.ID
 }
 
 func (a Actor) Acct() string {
