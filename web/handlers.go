@@ -40,6 +40,7 @@ import (
 	bookmarksports "git.sr.ht/~bouncepaw/betula/ports/bookmarks"
 	fedisearchports "git.sr.ht/~bouncepaw/betula/ports/fedisearch"
 	feedsports "git.sr.ht/~bouncepaw/betula/ports/feeds"
+	followingports "git.sr.ht/~bouncepaw/betula/ports/following"
 	helpingports "git.sr.ht/~bouncepaw/betula/ports/helping"
 	imexports "git.sr.ht/~bouncepaw/betula/ports/imex"
 	likingports "git.sr.ht/~bouncepaw/betula/ports/liking"
@@ -66,23 +67,23 @@ var (
 )
 
 type Controller struct {
-	SvcAuth       authports.Service
-	SvcNotif      notifports.Service
-	SvcArchiving  archivingports.Service
-	SvcLiking     likingports.Service
-	SvcRemarking  remarkingports.Service
-	SvcFeeds      feedsports.Service
-	SvcSearching  searchingports.Service
-	SvcHelping    helpingports.Service
-	SvcSettings   settingsports.Service
-	SvcBookmarks  bookmarksports.Service
-	SvcImEx       imexports.Service
-	SvcFollow     apports.FollowService
-	SvcFediSearch fedisearchports.Service
-
+	SvcAuth            authports.Service
+	SvcNotif           notifports.Service
+	SvcArchiving       archivingports.Service
+	SvcLiking          likingports.Service
+	SvcRemarking       remarkingports.Service
+	SvcFeeds           feedsports.Service
+	SvcSearching       searchingports.Service
+	SvcHelping         helpingports.Service
+	SvcSettings        settingsports.Service
+	SvcBookmarks       bookmarksports.Service
+	SvcImEx            imexports.Service
+	SvcFollowing       followingports.Service
+	SvcFediSearch      fedisearchports.Service
 	SvcRemoteBookmarks remotebookmarksports.Service
 
 	Assembly      apports.Assembly
+	ActorResolver apports.ActorResolver
 	Guesser       apports.Guesser
 	Signer        apports.Signer
 	ActivityPub   apports.ActivityPub
@@ -435,7 +436,7 @@ func handlerAt(w http.ResponseWriter, rq *http.Request) {
 	case isRemote && !wantsActivity:
 		slog.Info("Request remote user as page", "user", user, "host", host)
 
-		actor, err := ctrl.SvcFollow.ActorByAcct(rq.Context(), user, host)
+		actor, err := ctrl.ActorResolver.ActorByAcct(rq.Context(), user, host)
 		if err != nil {
 			slog.Error("While fetching remote profile", "user", user, "host", host, "err", err)
 			handlerNotFound(w, rq)

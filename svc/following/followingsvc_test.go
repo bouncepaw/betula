@@ -4,7 +4,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only
 
-package apsvc
+package followingsvc
 
 import (
 	"testing"
@@ -14,6 +14,7 @@ import (
 	"git.sr.ht/~bouncepaw/betula/db"
 	apgw "git.sr.ht/~bouncepaw/betula/gateways/activitypub"
 	webfingerports "git.sr.ht/~bouncepaw/betula/ports/webfinger"
+	apsvc "git.sr.ht/~bouncepaw/betula/svc/activitypub"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/assembly"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/parsing"
 	"git.sr.ht/~bouncepaw/betula/svc/activitypub/signing"
@@ -58,7 +59,8 @@ func TestUnfollowRemovesFollowingOnSendError(t *testing.T) {
 		"acct:dan@betula.klava.wiki": actor.ID,
 	}}
 	activityPub := apgw.NewActivityPub(repo, db.NewRemoteBookmarkRepo(), parsing.NewNoteParser(svcSettings.Current), svcSettings.Current, signer)
-	svc := NewFollowService(repo, nil, activityPub, webfinger, asm, db.New(), svcSettings.Current)
+	resolver := apsvc.NewActorResolver(repo, nil, activityPub, webfinger)
+	svc := New(repo, activityPub, resolver, asm, db.New(), svcSettings.Current)
 	be.Err(t, svc.Unfollow(ctx, "@dan@betula.klava.wiki"), nil)
 
 	status, err := repo.SubscriptionStatus(ctx, actor.ID)

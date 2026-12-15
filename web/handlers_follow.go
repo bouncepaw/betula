@@ -166,7 +166,7 @@ func postUnfollow(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	err := ctrl.SvcFollow.Unfollow(rq.Context(), nickname)
+	err := ctrl.SvcFollowing.Unfollow(rq.Context(), nickname)
 	if err != nil {
 		slog.Error("/unfollow: failed to unfollow", "nickname", nickname, "err", err)
 		next = bxstr.ValidURLWithQuery(next, map[string]string{
@@ -201,7 +201,7 @@ func postFollow(w http.ResponseWriter, rq *http.Request) {
 		return
 	}
 
-	acct, err := ctrl.SvcFollow.Follow(rq.Context(), account)
+	acct, err := ctrl.SvcFollowing.Follow(rq.Context(), account)
 	switch {
 	case err != nil:
 		slog.Error("/follow: failed to follow", "account", account, "err", err)

@@ -24,13 +24,13 @@ import (
 	"git.sr.ht/~bouncepaw/betula/types"
 )
 
-func (r *Service) renderRemoteDescription(
+func (svc *Service) renderRemoteDescription(
 	source sql.NullString,
 	sourceType types.SourceType,
 	descriptionHTML template.HTML,
 ) template.HTML {
 	// NOTE(bouncepaw): Not the prettiest solution.
-	return RenderRemoteDescription(r.sanitizer, source, sourceType, descriptionHTML)
+	return RenderRemoteDescription(svc.sanitizer, source, sourceType, descriptionHTML)
 }
 
 func RenderRemoteDescription(
@@ -53,7 +53,7 @@ func RenderRemoteDescription(
 	}
 }
 
-func (r *Service) remarkedRemoteBookmarksFor(
+func (svc *Service) remarkedRemoteBookmarksFor(
 	ctx context.Context,
 	rbs []types.RemoteBookmark,
 ) map[string]types.RemoteBookmark {
@@ -72,7 +72,7 @@ func (r *Service) remarkedRemoteBookmarksFor(
 			continue
 		}
 
-		original, err := r.GetRemoteBookmarkByID(ctx, remarkedID)
+		original, err := svc.GetRemoteBookmarkByID(ctx, remarkedID)
 		if err != nil {
 			slog.Error("Failed to fetch remarked original",
 				"err", err, "remarkID", rb.ID, "remarkedID", remarkedID)
@@ -85,39 +85,39 @@ func (r *Service) remarkedRemoteBookmarksFor(
 	return remarked
 }
 
-func (r *Service) GetRemoteBookmarkByID(
+func (svc *Service) GetRemoteBookmarkByID(
 	ctx context.Context,
 	id string,
 ) (types.RemoteBookmark, error) {
-	bookmark, ok := r.remoteBookmarkRepo.GetRemoteBookmarkByID(id)
+	bookmark, ok := svc.remoteBookmarkRepo.GetRemoteBookmarkByID(id)
 	if ok {
 		return bookmark, nil
 	}
 
 	slog.Info("Remote bookmark not found in db, trying to dereference", "id", id)
 
-	bookmark, err := r.activityPub.DerefRemoteBookmark(ctx, id)
+	bookmark, err := svc.activityPub.DerefRemoteBookmark(ctx, id)
 	if err != nil {
 		return types.RemoteBookmark{}, fmt.Errorf("failed to dereference remote bookmark %s: %w", id, err)
 	}
 
-	r.remoteBookmarkRepo.InsertRemoteBookmark(bookmark)
+	svc.remoteBookmarkRepo.InsertRemoteBookmark(bookmark)
 	return bookmark, nil
 }
 
-func (r *Service) authorsFor(
+func (svc *Service) authorsFor(
 	ctx context.Context,
 	rbs []types.RemoteBookmark,
 ) map[string]apports.Actor {
 	authors := map[string]apports.Actor{}
-	settings := r.settings()
+	settings := svc.settings()
 
 	for _, rb := range rbs {
 		if _, ok := authors[rb.ActorID]; ok {
 			continue
 		}
 
-		if rb.ActorID == r.settings().OurID() {
+		if rb.ActorID == svc.settings().OurID() {
 			authors[rb.ActorID] = ownActor{
 				id:       rb.ActorID,
 				username: settings.AdminUsername,
@@ -126,7 +126,7 @@ func (r *Service) authorsFor(
 			continue
 		}
 
-		actor, err := r.activityPub.ActorByID(ctx, rb.ActorID, apports.GetActorsOpts{GetPublicKey: true})
+		actor, err := svc.activityPub.ActorByID(ctx, rb.ActorID, apports.GetActorsOpts{GetPublicKey: true})
 		if err != nil {
 			slog.Error("Failed to find actor when gathering remote bookmark authors",
 				"actorID", rb.ActorID, "err", err)
@@ -138,12 +138,12 @@ func (r *Service) authorsFor(
 	return authors
 }
 
-func (r *Service) fillLocalRemark(
+func (svc *Service) fillLocalRemark(
 	ctx context.Context,
 	render *types.RenderedRemoteBookmark,
 	localID int,
 ) bool {
-	localBookmark, err := r.localBookmarkRepo.GetBookmarkByID(ctx, localID)
+	localBookmark, err := svc.localBookmarkRepo.GetBookmarkByID(ctx, localID)
 	if errors.Is(err, sql.ErrNoRows) {
 		slog.Warn("Skipping remark of missing local bookmark",
 			"localID", localID, "remarkID", render.ID, "remarkedID", render.RemarkedID.String)
@@ -156,11 +156,11 @@ func (r *Service) fillLocalRemark(
 	}
 	render.Title = localBookmark.Title
 	render.URL = localBookmark.URL
-	settings := r.settings()
+	settings := svc.settings()
 	render.OriginalAuthorDisplayedName = settings.AdminUsername
 	render.OriginalAuthorAcct = fmt.Sprintf("@%s@%s", settings.AdminUsername, settings.SiteDomain)
 	render.OriginalWebURL = fmt.Sprintf("/%d", localID)
-	render.Description = r.renderRemoteDescription(
+	render.Description = svc.renderRemoteDescription(
 		bxstr.NullStringFromString(localBookmark.Description),
 		types.SourceMycomarkup,
 		"",
@@ -168,7 +168,7 @@ func (r *Service) fillLocalRemark(
 	return true
 }
 
-func (r *Service) fillRemoteRemark(
+func (svc *Service) fillRemoteRemark(
 	render *types.RenderedRemoteBookmark,
 	raw types.RemoteBookmark,
 	remarked map[string]types.RemoteBookmark,
@@ -183,7 +183,7 @@ func (r *Service) fillRemoteRemark(
 	render.Title = original.Title
 	render.URL = original.URL
 	render.OriginalWebURL = original.RepresentationURL()
-	render.Description = r.renderRemoteDescription(original.Source, original.SourceType, original.DescriptionHTML)
+	render.Description = svc.renderRemoteDescription(original.Source, original.SourceType, original.DescriptionHTML)
 
 	if origActor, ok := authors[original.ActorID]; ok {
 		render.OriginalAuthorAcct = origActor.Acct()
@@ -195,14 +195,14 @@ func (r *Service) fillRemoteRemark(
 	return true
 }
 
-func (r *Service) Render(
+func (svc *Service) Render(
 	ctx context.Context,
 	raws []types.RemoteBookmark,
 ) ([]types.RenderedRemoteBookmark, error) {
-	remarked := r.remarkedRemoteBookmarksFor(ctx, raws)
+	remarked := svc.remarkedRemoteBookmarksFor(ctx, raws)
 
 	authored := slices.Concat(raws, slices.Collect(maps.Values(remarked)))
-	authors := r.authorsFor(ctx, authored)
+	authors := svc.authorsFor(ctx, authored)
 
 	var renders []types.RenderedRemoteBookmark
 	for _, raw := range raws {
@@ -224,19 +224,19 @@ func (r *Service) Render(
 		switch {
 		case raw.IsRemark():
 			if raw.HasRemarkText() {
-				render.RemarkText = r.renderRemoteDescription(raw.Source, raw.SourceType, raw.DescriptionHTML)
+				render.RemarkText = svc.renderRemoteDescription(raw.Source, raw.SourceType, raw.DescriptionHTML)
 			}
 			if id, err := strconv.Atoi(raw.RemarkedID.String); err == nil {
-				if !r.fillLocalRemark(ctx, &render, id) {
+				if !svc.fillLocalRemark(ctx, &render, id) {
 					continue
 				}
-			} else if !r.fillRemoteRemark(&render, raw, remarked, authors) {
+			} else if !svc.fillRemoteRemark(&render, raw, remarked, authors) {
 				continue
 			}
 		case raw.IsRegularBookmark():
 			render.Title = raw.Title
 			render.URL = raw.URL
-			render.Description = r.renderRemoteDescription(raw.Source, raw.SourceType, raw.DescriptionHTML)
+			render.Description = svc.renderRemoteDescription(raw.Source, raw.SourceType, raw.DescriptionHTML)
 		default:
 			continue
 		}

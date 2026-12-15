@@ -27,6 +27,7 @@ import (
 	bookmarkssvc "git.sr.ht/~bouncepaw/betula/svc/bookmarks"
 	fedisearchsvc "git.sr.ht/~bouncepaw/betula/svc/fedisearch"
 	feedssvc "git.sr.ht/~bouncepaw/betula/svc/feeds"
+	followingsvc "git.sr.ht/~bouncepaw/betula/svc/following"
 	helpingsvc "git.sr.ht/~bouncepaw/betula/svc/helping"
 	imexsvc "git.sr.ht/~bouncepaw/betula/svc/imex"
 	likingsvc "git.sr.ht/~bouncepaw/betula/svc/liking"
@@ -137,6 +138,7 @@ func newController(
 		webfinger      = webfingergw.New(svcSettings.Current)
 		asm            = assembly.New(svcSettings.Current)
 		guesser        = parsing.NewGuesser(noteParser)
+		actorResolver  = apsvc.NewActorResolver(repoActor, www, activityPub, webfinger)
 
 		// One day, all shall be in services!
 		svcNotif     = notifsvc.New(repoNotif)
@@ -161,14 +163,22 @@ func newController(
 			htmlSanitizer,
 			repoLocalBookmark,
 			repoRemoteBookmark,
+			repoActor,
 			activityPub,
 			svcSettings.Current,
 		)
-		svcFeeds      = feedssvc.New(repoLocalBookmark, svcSettings.Current)
-		svcSearching  = searchsvc.New(repoSearch)
-		svcHelping    = helpingsvc.New()
-		svcImEx       = imexsvc.New(repoLocalBookmark, www, svcSettings.Current)
-		svcFollow     = apsvc.NewFollowService(repoActor, www, activityPub, webfinger, asm, repoNotif, svcSettings.Current)
+		svcFeeds     = feedssvc.New(repoLocalBookmark, svcSettings.Current)
+		svcSearching = searchsvc.New(repoSearch)
+		svcHelping   = helpingsvc.New()
+		svcImEx      = imexsvc.New(repoLocalBookmark, www, svcSettings.Current)
+		svcFollowing = followingsvc.New(
+			repoActor,
+			activityPub,
+			actorResolver,
+			asm,
+			repoNotif,
+			svcSettings.Current,
+		)
 		svcBookmarks  = bookmarkssvc.New(repoLocalBookmark, asm, activityPub, svcSettings.Current)
 		svcFediSearch = fedisearchsvc.New(
 			repoActor,
@@ -195,7 +205,7 @@ func newController(
 		SvcSettings:        svcSettings,
 		SvcBookmarks:       svcBookmarks,
 		SvcImEx:            svcImEx,
-		SvcFollow:          svcFollow,
+		SvcFollowing:       svcFollowing,
 		SvcFediSearch:      svcFediSearch,
 		SvcRemoteBookmarks: svcRemoteBookmarks,
 
@@ -203,6 +213,7 @@ func newController(
 		WWW:           www,
 		HTMLSanitizer: htmlSanitizer,
 		Assembly:      asm,
+		ActorResolver: actorResolver,
 		Guesser:       guesser,
 		Signer:        signer,
 

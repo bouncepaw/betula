@@ -14,7 +14,9 @@ import (
 )
 
 var (
-	ErrNotLocal = fmt.Errorf("not local")
+	ErrNotLocal     = fmt.Errorf("not local")
+	ErrMisaddressed = fmt.Errorf("misaddressed")
+	ErrDB           = fmt.Errorf("database error")
 )
 
 type (
@@ -43,20 +45,19 @@ type (
 		GetActorIDFor(bookmarkID string) (string, error)
 	}
 
-	FollowService interface {
-		// Follow follows the actor with this nickname and returns its resolved
-		// acct. The nickname might also be a URL.
-		Follow(ctx context.Context, nickname string) (acct string, err error)
-		// Unfollow unfollows the actor wtih this nickname. Must not be a URL.
-		Unfollow(ctx context.Context, nickname string) error
-
-		ReceiveFollow(ctx context.Context, report FollowReport) error
-		ReceiveAccept(ctx context.Context, report FollowReport) error
-		ReceiveReject(ctx context.Context, report FollowReport) error
+	ActorResolver interface {
+		// ResolveActor finds the actor by its acct (@user@host) or its ID.
+		// With opts.TryHTMLAlternates, if both fail, input is treated as a URL
+		// of an HTML page, which might link to the actor with rel="alternate".
+		ResolveActor(ctx context.Context, input string, opts ResolveActorOpts) (Actor, error)
 
 		// ActorByAcct returns the actor with the given handle, from the cache if
 		// possible, otherwise via WebFinger. The cached actor might be stale.
 		ActorByAcct(ctx context.Context, user, host string) (types.Actor, error)
+	}
+
+	ResolveActorOpts struct {
+		TryHTMLAlternates bool
 	}
 
 	//nolint:interfacebloat // Forgive me... It's not forever...

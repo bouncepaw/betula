@@ -26,6 +26,7 @@ type (
 		// of a bookmark of ours. Fails if it's not the case.
 		ReceiveCreateRemark(context.Context, EventCreateRemark) error
 		ReceiveDeleteRemark(context.Context, EventDeleteRemark) error
+		ReceiveUpdateRemark(context.Context, EventUpdateRemark) error
 
 		ReceiveLegacyRemark(context.Context, EventLegacyRemark) error
 		ReceiveLegacyUnremark(context.Context, EventLegacyUnremark) error
@@ -40,6 +41,10 @@ type (
 
 	EventCreateRemark struct {
 		Bookmark types.RemoteBookmark
+	}
+	EventUpdateRemark struct {
+		Bookmark types.RemoteBookmark
+		ActorID  string
 	}
 	EventDeleteRemark struct {
 		ActorID    string

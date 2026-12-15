@@ -159,12 +159,11 @@ on conflict do nothing`,
 }
 
 func (repo *RepoRemoteBookmarks) UpdateRemoteBookmark(b types.RemoteBookmark) {
-	// Only own bookmarks can be updated. Ownership can't be changed this way. Publishing date too. The id remains.
 	mustExec(`
 update Timeline
-set BookmarkTitle = ?, HTML = ?, Source = ?, SourceType = ?, UpdatedAt = ?, Activity = ?, BookmarkedURL = ?, WebURL = ?
+set RemarkedID = ?, BookmarkTitle = ?, HTML = ?, Source = ?, SourceType = ?, UpdatedAt = ?, Activity = ?, BookmarkedURL = ?, WebURL = ?
 where ID = ?`,
-		b.Title, b.DescriptionHTML, b.Source, b.SourceType.ToDB(), b.UpdatedAt, b.Activity, b.URL, b.WebURL, b.ID)
+		b.RemarkedID, b.Title, b.DescriptionHTML, b.Source, b.SourceType.ToDB(), b.UpdatedAt, b.Activity, b.URL, b.WebURL, b.ID)
 
 	mustExec(`delete from RemoteTags where BookmarkID = ?`, b.ID)
 

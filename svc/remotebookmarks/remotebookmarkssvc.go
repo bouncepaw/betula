@@ -18,6 +18,7 @@ type Service struct {
 	sanitizer          wwwports.HTMLSanitizer
 	localBookmarkRepo  likingports.LocalBookmarkRepository
 	remoteBookmarkRepo remotebookmarksports.RemoteBookmarkRepository
+	actorRepo          apports.ActorRepository
 	activityPub        apports.ActivityPub
 	settings           func() settingsports.Snapshot
 }
@@ -28,6 +29,7 @@ func New(
 	sanitizer wwwports.HTMLSanitizer,
 	localBookmarkRepo likingports.LocalBookmarkRepository,
 	remoteBookmarkRepo remotebookmarksports.RemoteBookmarkRepository,
+	actorRepo apports.ActorRepository,
 	activityPub apports.ActivityPub,
 	settings func() settingsports.Snapshot,
 ) *Service {
@@ -35,6 +37,7 @@ func New(
 		sanitizer:          sanitizer,
 		localBookmarkRepo:  localBookmarkRepo,
 		remoteBookmarkRepo: remoteBookmarkRepo,
+		actorRepo:          actorRepo,
 		activityPub:        activityPub,
 		settings:           settings,
 	}
